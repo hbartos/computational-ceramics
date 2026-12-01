@@ -1,0 +1,24 @@
+COMPUTATIONAL CERAMICS STUDIO
+
+Extract the whole folder and open index.html in desktop Chrome or Chromium.
+Keep vendor and both HTML files together. All drawing and exports run locally.
+
+Shape opens profile, foot and base dimensions. Measure opens fill and capacity.
+Pattern > Open stencil workshop opens the drawing. Choose Cell grid, Truchet,
+Tessellation or Motif band. For the bird example, select Tessellation > Mug bird.
+
+Use Wrap to place the pattern. Match seam reports the applied angle and scale.
+Cut proof shows disconnected retained pieces and lets you draw bridges.
+Flat SVG and DXF contain apertures in millimetres. The wrap exports include
+the sheet perimeter. Compound profiles use a conical approximation.
+Check a paper proof against the actual piece.
+
+Use pattern as relief adds a live generator. Raised or recessed relief goes
+into the vessel mesh. Cutter bridges belong to the stencil only.
+Form exports STL or OBJ. Measure reports modeled and estimated fired capacity.
+
+Open in Moldware transfers the exact master and design. Radial tooling uses
+a sampled envelope. Foot rings, lean and discrete volumes need separate mold
+design. Use Save shared project for an editable backup including tooling.
+If a browser blocks transfers between local files, open the shared project
+manually in moldware.html.

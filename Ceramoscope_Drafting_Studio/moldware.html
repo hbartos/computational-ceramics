@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOLDWARE v0.3 / Interactive drafting bench</title>
+<style>
+:root{
+  --paper:#f3f0e7;--paper2:#e7e3d8;--ink:#111318;--muted:#70736f;
+  --cobalt:#315cff;--chart:#c7ff12;--orange:#ff8a36;--pink:#ff557d;
+  --teal:#29b9a7;--line:#bbb7ad;--screen:#0c1119;--plaster:#ded8c9;
+  --left:184px;--right:356px;--head:74px;
+}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+.mono,.eyebrow,.label,.tiny,.tab,.mode,.pill,.brand,.readout,.part-code{font-family:"Courier New",monospace;text-transform:uppercase;letter-spacing:.13em}
+#app{height:100%;display:grid;grid-template-columns:var(--left) minmax(420px,1fr) var(--right);grid-template-rows:var(--head) 1fr}
+header{grid-column:1/4;border-bottom:1px solid var(--ink);display:flex;align-items:center;gap:13px;padding:0 14px 0 18px;background:var(--paper);z-index:12}
+.mark{width:20px;height:28px;position:relative}.mark:before,.mark:after{content:"";position:absolute;left:1px;width:18px;height:9px;border:2px solid var(--cobalt)}.mark:before{top:3px;border-radius:2px 2px 10px 10px}.mark:after{bottom:3px;border-radius:10px 10px 2px 2px;background:var(--cobalt)}
+.brand{font-weight:700;font-size:17px;white-space:nowrap;letter-spacing:.1em}.brand small{display:block;color:var(--muted);font-size:7px;margin-top:4px;font-weight:400;letter-spacing:.17em}
+.project-id{height:44px;min-width:190px;padding:2px 15px;border-left:1px solid var(--ink);font:9px/1.45 "Courier New",monospace;letter-spacing:.07em}.project-id b{font-size:11px;letter-spacing:.12em}.project-id span{color:var(--muted)}
+.head-divider{height:28px;border-left:1px solid var(--ink)}
+.head-spacer{flex:1}
+.top-btn{height:34px;min-width:38px;border:1px solid var(--ink);background:transparent;padding:0 11px;font-family:"Courier New",monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:7px}
+.top-btn:hover,.top-btn.on{background:var(--ink);color:var(--paper)}.top-btn.primary{background:var(--cobalt);color:white;border-color:var(--cobalt)}.top-btn.primary:hover{background:#183fe2}
+.top-btn.analyze{border-color:var(--chart);background:var(--chart)}.top-btn.analyze:hover{color:var(--ink);background:#b8ef00}
+#left{grid-row:2;grid-column:1;border-right:1px solid var(--ink);min-width:0;overflow:auto;background:var(--paper)}
+.rail-head{height:39px;padding:0 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.rail-head h2{font-size:10px;margin:0;font-family:"Courier New",monospace;letter-spacing:.15em}
+.source-card{padding:12px;border-bottom:1px solid var(--line)}.source-card .source-name{font-size:12px;font-weight:700;margin:3px 0 4px}.source-card .source-meta{font-size:9px;color:var(--muted);line-height:1.4}
+.part-group-title{padding:12px 12px 5px;color:var(--muted);font-size:7px;font-family:"Courier New",monospace;letter-spacing:.2em}
+.part{height:54px;border:0;border-bottom:1px solid #d2cec3;background:transparent;width:100%;display:grid;grid-template-columns:34px 1fr 18px;align-items:center;text-align:left;padding:0 8px;gap:8px}
+.part:hover{background:#ebe7dc}.part.on{background:var(--cobalt);color:white}.part.warn:not(.on){border-left:4px solid var(--orange);padding-left:4px}
+.part-icon{width:31px;height:31px;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-family:"Courier New",monospace;font-size:11px}.part.on .part-icon{background:white;color:var(--cobalt)}
+.part-name{font-size:11px;font-weight:700}.part-code{font-size:7px;opacity:.62;margin-top:3px}.part-dot{width:7px;height:7px;border-radius:50%;background:var(--chart);border:1px solid var(--ink)}
+.left-note{padding:14px 12px;color:var(--muted);font-size:9px;line-height:1.45}
+#workspace{grid-column:2;grid-row:2;position:relative;min-width:0;min-height:0;background:#e8e4d9;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#workspace:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(13,27,51,.025) 0,rgba(13,27,51,.025) 1px,transparent 1px,transparent 4px);opacity:.35;z-index:8}
+#workspace.drawing-view #gl,#workspace.drawing-view .vp-help,#workspace.drawing-view .view-modes,#workspace.drawing-view .view-tools,#workspace.drawing-view .vp-bottom,#workspace.drawing-view .axis-legend{opacity:0;pointer-events:none}
+#workspace:not(.drawing-view) #drawingBoard{opacity:0;pointer-events:none}
+.workspace-switch{position:absolute;right:14px;top:14px;z-index:11;display:flex;background:var(--paper);border:1px solid var(--ink)}.workspace-switch button{height:31px;min-width:68px;border:0;border-right:1px solid var(--ink);background:transparent;font:8px "Courier New",monospace;letter-spacing:.1em;text-transform:uppercase}.workspace-switch button:last-child{border-right:0}.workspace-switch button.on{background:var(--cobalt);color:white}
+#drawingBoard{position:absolute;inset:0;background:var(--paper);color:#10203d;z-index:7;transition:opacity .16s;overflow:hidden}
+.drawing-head{height:70px;border-bottom:1px solid #10203d;display:grid;grid-template-columns:minmax(230px,1fr) auto;align-items:stretch;padding:0 112px 0 20px}.drawing-title{display:flex;align-items:center;min-width:0}.drawing-title .sheet-index{width:28px;height:28px;border:1px solid #10203d;display:grid;place-items:center;margin-right:11px;font:700 10px "Courier New",monospace;color:var(--cobalt)}.drawing-title b{display:block;font:700 15px "Courier New",monospace;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drawing-title small{display:block;margin-top:4px;font:8px "Courier New",monospace;letter-spacing:.1em;text-transform:uppercase;color:#5c6572}.drawing-meta{display:grid;grid-template-columns:repeat(3,minmax(76px,auto));align-items:center}.drawing-meta div{height:44px;border-left:1px solid #8b9299;padding:5px 12px;font:8px/1.4 "Courier New",monospace;text-transform:uppercase;letter-spacing:.08em}.drawing-meta b{display:block;font-size:10px;color:#10203d;margin-top:2px}
+.drawing-body{position:absolute;left:0;right:0;top:70px;bottom:44px;padding:18px 20px 12px;display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px}.hero-sheet{min-width:0;min-height:0;border-right:1px solid #9ba0a3;padding-right:18px;position:relative}.hero-sheet svg{width:100%;height:100%;display:block}.detail-column{min-width:0;display:grid;grid-template-rows:1fr 1fr;gap:15px}.detail-sheet{border-bottom:1px solid #9ba0a3;padding-bottom:12px;min-height:0}.detail-sheet:last-child{border-bottom:0}.detail-sheet h3{font:700 10px "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;margin:0 0 7px;color:#10203d}.detail-sheet svg{width:100%;height:calc(100% - 22px);display:block}.drawing-foot{position:absolute;left:20px;right:20px;bottom:0;height:44px;border-top:1px solid #10203d;display:grid;grid-template-columns:1fr auto;align-items:center;font:8px "Courier New",monospace;letter-spacing:.09em;text-transform:uppercase}.drawing-foot .status{display:flex;gap:18px;align-items:center}.drawing-foot b{color:var(--cobalt)}.drawing-foot .valid{background:var(--chart);border:1px solid #10203d;padding:6px 10px;color:#10203d}.drawing-foot .warn{background:var(--orange)}
+.dw-line{fill:none;stroke:#10203d;stroke-width:1.4;vector-effect:non-scaling-stroke}.dw-heavy{fill:none;stroke:#10203d;stroke-width:2.4;vector-effect:non-scaling-stroke}.dw-fine{fill:none;stroke:#697383;stroke-width:.8;vector-effect:non-scaling-stroke}.dw-center{fill:none;stroke:#677284;stroke-width:.75;stroke-dasharray:7 5;vector-effect:non-scaling-stroke}.dw-dim{fill:none;stroke:#17305a;stroke-width:.85;vector-effect:non-scaling-stroke}.dw-mold{fill:url(#hatch);stroke:#10203d;stroke-width:1.4;vector-effect:non-scaling-stroke}.dw-clay{fill:#e8dfcc;stroke:#10203d;stroke-width:1.8;vector-effect:non-scaling-stroke}.dw-cobalt{fill:none;stroke:var(--cobalt);stroke-width:2.1;vector-effect:non-scaling-stroke}.dw-chart{fill:var(--chart);stroke:#10203d;stroke-width:1;vector-effect:non-scaling-stroke}.dw-risk{fill:var(--pink);stroke:#10203d;stroke-width:.7;vector-effect:non-scaling-stroke}.dw-note{font:9px "Courier New",monospace;fill:#10203d;letter-spacing:.04em}.dw-small{font:7px "Courier New",monospace;fill:#596474;letter-spacing:.05em}.dw-title{font:700 12px "Courier New",monospace;fill:#10203d;letter-spacing:.08em}.dw-value{font:700 10px "Courier New",monospace;fill:var(--cobalt)}
+.vp-help{position:absolute;left:18px;top:16px;color:#9aa5b8;font:8px/1.5 "Courier New",monospace;letter-spacing:.14em;text-transform:uppercase;z-index:2;pointer-events:none}
+.view-modes{position:absolute;right:14px;top:14px;display:flex;z-index:3}.mode{height:32px;border:1px solid #273142;border-right:0;background:#111824;color:#a8b2c2;font-size:8px;padding:0 10px}.mode:last-child{border-right:1px solid #273142}.mode.on{background:var(--cobalt);color:white;border-color:var(--cobalt)}.mode.context-hidden{display:none}.mode:not(.context-hidden):last-of-type{border-right:1px solid #273142}
+.view-tools{position:absolute;right:14px;top:54px;display:flex;gap:5px;z-index:3}.view-tool{width:32px;height:32px;border:1px solid #273142;background:#111824;color:#a8b2c2;padding:6px;display:grid;place-items:center}.view-tool:hover,.view-tool.on{background:var(--cobalt);border-color:var(--cobalt);color:white}.view-tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}.view-tool svg .fill{fill:currentColor;stroke:none}
+.vp-bottom{position:absolute;left:14px;right:14px;bottom:13px;display:flex;align-items:flex-end;justify-content:space-between;z-index:3;pointer-events:none}.readout{background:rgba(6,10,16,.82);border:1px solid #252e3c;color:#9ba6b7;font-size:8px;padding:8px 10px;line-height:1.55}.readout b{color:var(--chart);font-weight:700}.readout.warning b{color:var(--orange)}
+.axis-legend{position:absolute;left:16px;bottom:77px;color:#8f9bad;font:8px "Courier New",monospace;letter-spacing:.1em;z-index:3;display:none}.axis-legend.on{display:block}.axis-legend span{display:block;margin:5px 0}.axis-legend i{display:inline-block;width:26px;height:3px;margin-right:7px;vertical-align:middle}
+#right{grid-column:3;grid-row:2;border-left:1px solid var(--ink);overflow:auto;background:var(--paper)}
+.tabs{height:54px;display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--ink);position:sticky;top:0;background:var(--paper);z-index:6}.tab{border:0;border-right:1px solid var(--line);background:transparent;font-size:7px;line-height:1.15}.tab:last-child{border-right:0}.tab.on{box-shadow:inset 0 -3px 0 var(--cobalt);color:var(--cobalt)}.tab b{display:block;font:700 10px "Courier New",monospace;margin-bottom:3px}.tab.on b{color:var(--cobalt)}
+.panel{display:none}.panel.on{display:block}.section{border-bottom:1px solid var(--ink);padding:12px}.section-title{font:700 8px "Courier New",monospace;letter-spacing:.17em;margin-bottom:13px;display:flex;align-items:center;gap:7px}.section-title:before{content:"";width:7px;height:7px;background:var(--cobalt);border:1px solid var(--ink)}
+.section.collapsible .section-title{cursor:pointer;margin-bottom:0}.section.collapsible .section-title:after{content:"−";margin-left:auto;font-size:12px}.section.collapsible.collapsed .section-title:after{content:"+"}.section.collapsible:not(.collapsed) .section-title{margin-bottom:13px}.section.collapsible.collapsed>:not(.section-title){display:none}
+.field{margin:0 0 13px}.field-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:10px}.field-head output{border:1px solid var(--ink);min-width:55px;padding:4px 5px;text-align:right;background:white;font:10px "Courier New",monospace}.field small{color:var(--muted);font-size:8px;margin-left:3px}
+input[type=range]{appearance:none;width:100%;height:5px;border:1px solid var(--ink);background:#d9d5ca;margin:0}input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;background:var(--cobalt);border:1px solid var(--ink)}input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--cobalt);border:1px solid var(--ink);border-radius:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-bottom:12px}.seg button{height:31px;border:1px solid var(--ink);border-right:0;background:transparent;font:8px "Courier New",monospace;letter-spacing:.08em;text-transform:uppercase}.seg button:last-child{border-right:1px solid var(--ink)}.seg button.on{background:var(--cobalt);color:white}
+.toggle{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #d4d0c5;padding:10px 0;font-size:10px}.switch{width:31px;height:16px;border:1px solid var(--ink);background:#ccc8bd;position:relative}.switch:after{content:"";position:absolute;width:12px;height:12px;left:1px;top:1px;background:var(--ink)}.switch.on{background:var(--chart)}.switch.on:after{left:16px}
+.hint{font-size:9px;line-height:1.5;color:var(--muted);margin-top:8px}.warning-box,.ok-box{border:1px solid var(--ink);padding:10px;font:9px/1.45 "Courier New",monospace;margin-top:10px}.warning-box{background:#ffe1d1;border-left:8px solid var(--orange)}.ok-box{background:#efffc0;border-left:8px solid var(--chart)}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}.metric{border:1px solid var(--line);padding:9px;background:#f8f6ef}.metric b{display:block;font:700 17px "Courier New",monospace;color:var(--cobalt)}.metric span{font:7px "Courier New",monospace;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.action-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}.action{height:35px;border:1px solid var(--ink);background:transparent;font:8px "Courier New",monospace;letter-spacing:.09em;text-transform:uppercase}.action:hover{background:var(--ink);color:white}.action.accent{background:var(--chart)}.action.accent:hover{color:var(--ink);background:#b8ef00}.action.full{grid-column:1/3}
+.direction-list{margin-top:10px}.direction{display:grid;grid-template-columns:18px 1fr 38px;gap:7px;align-items:center;padding:7px 0;border-top:1px solid #d2cec3;font-size:9px}.direction .bar{height:5px;background:#d6d1c5}.direction .bar i{display:block;height:100%;background:var(--cobalt)}.direction b{font:8px "Courier New",monospace;text-align:right}
+.proposal{border:1px solid var(--line);padding:9px;margin:7px 0;background:#f8f6ef;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.proposal strong{display:block;font-size:10px}.proposal small{display:block;color:var(--muted);font:7px/1.5 "Courier New",monospace;text-transform:uppercase;letter-spacing:.08em}.proposal-actions{display:flex;gap:4px}.proposal button{border:1px solid var(--ink);background:var(--chart);height:28px;padding:0 9px;font:8px "Courier New",monospace;text-transform:uppercase}.proposal button.quiet{background:transparent}.proposal.used{opacity:.45}.proposal.used button{background:transparent}.cluster-dot{display:inline-block;width:8px;height:8px;border:1px solid var(--ink);margin-right:6px;vertical-align:-1px}.aux-badge{display:inline-block;background:var(--orange);border:1px solid var(--ink);font:7px "Courier New",monospace;padding:3px 5px;margin-left:5px}.select-row{width:100%;height:32px;border:1px solid var(--ink);background:white;padding:0 7px;font:9px "Courier New",monospace;margin-bottom:11px}.sequence-ok{color:#446500}.sequence-warn{color:#9b3f13}
+.step-list{counter-reset:steps}.step{counter-increment:steps;display:grid;grid-template-columns:24px 1fr;gap:8px;padding:9px 0;border-top:1px solid #d2cec3;font-size:9px;line-height:1.4}.step:before{content:counter(steps,decimal-leading-zero);font:8px "Courier New",monospace;color:var(--cobalt)}
+.workflow-nav{position:sticky;bottom:0;z-index:7;height:48px;border-top:1px solid var(--ink);background:var(--paper);display:grid;grid-template-columns:74px 1fr 112px;align-items:stretch}.workflow-nav button{border:0;border-right:1px solid var(--line);background:transparent;font:8px "Courier New",monospace;text-transform:uppercase;letter-spacing:.08em}.workflow-nav button:last-child{border:0;border-left:1px solid var(--ink);background:var(--chart)}.workflow-nav button:disabled{opacity:.25}.workflow-state{display:flex;align-items:center;justify-content:center;padding:0 8px;text-align:center;font:7px/1.35 "Courier New",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.route-section{display:none}.route-section.on{display:block}.route-note{display:grid;grid-template-columns:10px 1fr;gap:8px;align-items:start;font:8px/1.5 "Courier New",monospace;color:var(--muted);margin-top:9px}.route-note:before{content:"";width:8px;height:8px;background:var(--chart);border:1px solid var(--ink);margin-top:1px}.route-note.warn:before{background:var(--orange)}
+.route-choice{margin-bottom:0}.route-choice button{height:38px}.direct-status strong{display:block;color:var(--ink);font-size:9px;margin-bottom:3px}.direct-status span{color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(15px);padding:9px 14px;background:var(--chart);border:1px solid var(--ink);font:9px "Courier New",monospace;text-transform:uppercase;letter-spacing:.1em;opacity:0;pointer-events:none;z-index:40;transition:.18s}#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#fileInput,#planInput{display:none}
+@media(max-width:1180px){:root{--left:164px;--right:330px}.drawing-body{grid-template-columns:minmax(0,1fr) 190px}.drawing-meta div:nth-child(2){display:none}.brand{font-size:14px}.mode{padding:0 7px}}
+@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:var(--head) minmax(420px,58vh) auto}header{grid-column:1}.brand{font-size:10px}#left{display:none}#workspace{grid-column:1;grid-row:2}#right{grid-column:1;grid-row:3;max-height:42vh;border-left:0;border-top:1px solid var(--ink)}.top-btn span{display:none}}
+/* Drafting bench v0.3: real layout tracks, not overlapping viewport overlays. */
+:root{--left:154px;--right:300px;--ink:#10203d}
+#workspaceToolbar{height:48px;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:7px 12px;border-bottom:1px solid var(--ink);background:var(--paper);position:relative;z-index:11;flex-wrap:wrap}
+#benchHint{margin-right:auto;font:10px "Courier New",monospace;letter-spacing:.06em;color:#586374}
+.workspace-switch,.view-modes,.view-tools{position:static}
+.workspace-switch{flex-shrink:0}.workspace-switch button{font-size:11px;min-width:82px}
+.view-modes,.view-tools{gap:3px}.view-modes .mode{font-size:10px}
+#workspace.drawing-view .view-modes,#workspace.drawing-view .view-tools{display:none}
+#workspace:not(.drawing-view) #benchHint{display:none}
+#gl{top:48px;height:calc(100% - 48px)}
+#workspace:not(.drawing-view) .vp-help{top:62px}
+#drawingBoard{top:48px}
+.drawing-head{height:90px;padding:14px 18px;grid-template-columns:minmax(0,1fr) auto;gap:15px}
+.drawing-title>span:last-child{min-width:0}.drawing-title b{font-size:14px;white-space:normal;line-height:1.2}.drawing-title small{font-size:10px;line-height:1.3}
+.drawing-meta{grid-template-columns:repeat(3,auto)}.drawing-meta div{min-width:0;font-size:9px;padding:5px 9px}
+.drawing-body{top:90px;bottom:54px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(230px,1fr);grid-template-rows:minmax(250px,1.25fr) minmax(230px,1fr);gap:18px;padding:16px 18px;overflow:auto}
+.hero-sheet{padding-right:14px;grid-column:1;grid-row:1;border-right:1px solid #a8acac}
+.plan-sheet{grid-column:2;grid-row:1}.measure-sheet{grid-column:1;grid-row:2;border-right:1px solid #a8acac;padding-right:14px}
+.detail-sheet{min-width:0;min-height:0;display:flex;flex-direction:column;border-bottom:0;padding-bottom:0}
+.detail-sheet h3{font-size:11px;margin:0 0 8px;flex-shrink:0;line-height:1.3}
+.detail-sheet>div:not(.ortho-nav){flex:1;min-height:0}.detail-sheet svg{width:100%;height:100%}
+#orthoSheet{grid-column:2;grid-row:2;position:relative;border-top:1px solid #a8acac;padding-top:10px}
+.ortho-nav{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.ortho-nav button{background:transparent;border:1px solid #949aa1;padding:5px 7px;font:10px "Courier New",monospace;color:var(--ink)}
+.ortho-nav button.on{color:white;background:var(--cobalt);border-color:var(--cobalt)}
+#orthoStage{position:relative;min-height:100px}#orthoCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#orthoCanvas:active{cursor:grabbing}
+#orthoHint{font:9px "Courier New",monospace;color:#596474;padding-top:5px}
+#orthoEmpty{position:absolute;top:35%;left:12px;font:12px "Courier New",monospace;pointer-events:none}
+.drawing-foot{height:54px;font-size:10px;gap:8px}.drawing-foot .status{gap:8px;flex-wrap:wrap}.drawing-foot .status>span:first-child{display:none}
+.dw-note{font-size:12px}.dw-small{font-size:10px}.dw-title{font-size:14px}.dw-value{font-size:12px}
+.dw-pick{cursor:pointer}.dw-pick:hover{stroke:var(--cobalt);stroke-width:2.4}
+.dw-selected{fill:#315cff22;stroke:var(--cobalt);stroke-width:2.1;vector-effect:non-scaling-stroke}
+.dw-edit{cursor:text;outline:none}.dw-edit rect{fill:var(--paper);stroke:#315cff;stroke-width:1;vector-effect:non-scaling-stroke}
+.dw-edit:hover rect,.dw-edit:focus rect{fill:#e0e8ff;stroke-width:2}
+.dw-edit text{fill:var(--cobalt);font:700 13px "Courier New",monospace}
+#dimensionEditor[hidden]{display:none}
+#dimensionEditor{position:fixed;z-index:60;width:236px;padding:14px;background:var(--paper);border:2px solid var(--cobalt);box-shadow:4px 4px 0 #10203d25;font:12px "Courier New",monospace}
+#dimensionEditor label{display:block;font-weight:bold;margin-bottom:10px}#dimensionEditor>div{display:flex;gap:8px;align-items:center}
+#dimensionValue{min-width:0;width:140px;padding:8px;border:1px solid var(--ink);background:#fff;font:16px "Courier New",monospace}
+#dimensionRange{display:block;margin-top:7px;color:#596474}#dimensionError{color:#982e18;font-size:11px;margin:8px 0}
+#dimensionEditor button{padding:8px;border:1px solid var(--ink);background:transparent}#dimensionEditor button[type=submit]{background:var(--cobalt);color:white}
+button:focus-visible,input:focus-visible,[data-part]:focus-visible{outline:2px solid var(--cobalt);outline-offset:3px}
+.field-head,.toggle{font-size:12px}.field-head output{font-size:12px}.hint,.warning-box,.ok-box{font-size:11px}.section-title{font-size:10px}.tab{font-size:10px}.part-code{font-size:9px}.action,.select-row{font-size:11px}
+.project-id{max-width:300px;overflow:hidden}.project-id b{white-space:nowrap}
+@media(max-width:1250px){:root{--left:134px;--right:270px}.drawing-meta{display:none}.drawing-head{grid-template-columns:1fr}.project-id{display:none}.drawing-body{grid-template-columns:minmax(0,1.3fr) minmax(190px,1fr)}.drawing-foot #drawingRoute{display:none}}
+@media(max-width:1000px){:root{--left:120px;--right:255px}.drawing-body{grid-template-columns:1fr;grid-template-rows:380px 280px 300px 300px}.hero-sheet,.plan-sheet,.measure-sheet,#orthoSheet{grid-column:1;grid-row:auto;border-right:0;padding-right:0;border-bottom:1px solid #a8acac}.drawing-foot .status{display:none}#benchHint{display:none}#workspaceToolbar{height:85px;justify-content:flex-start}#drawingBoard{top:85px}#gl{top:85px;height:calc(100% - 85px)}#app{grid-template-columns:var(--left) minmax(300px,1fr) var(--right)}}
+@media(max-width:820px){html,body{overflow:auto}#app{height:auto;min-height:100vh;grid-template-columns:1fr;grid-template-rows:auto 850px auto}header{flex-wrap:wrap;padding:10px;min-height:74px}#right{max-height:none;overflow:visible}.drawing-body{grid-template-columns:1fr 1fr;grid-template-rows:350px 300px}.hero-sheet,.plan-sheet,.measure-sheet,#orthoSheet{grid-column:auto;grid-row:auto}.drawing-meta{display:none}#workspaceToolbar{height:75px}#drawingBoard{top:75px}#gl{top:75px;height:calc(100% - 75px)}}
+@media(max-width:550px){.drawing-body{grid-template-columns:1fr;grid-template-rows:360px 270px 300px 300px}.brand small{font-size:8px}.drawing-foot{font-size:9px}}
+</style>
+<style>:root{--paper:#f8f9f7;--paper2:#f0f2ee;--ink:#252b28;--muted:#727c74;--line:#dde4db;--cobalt:#345ee7;--chart:#cadfb5;--left:204px;--right:326px;--head:66px}
+body{font-family:Arial,Helvetica,sans-serif}header{background:white;border-color:var(--line);padding:0 22px;gap:10px}.brand{font:600 16px Arial;letter-spacing:-.4px;text-transform:none}.brand small{font:9px Arial;letter-spacing:.8px}.project-id{border-color:var(--line);font-size:9px}.project-id b{font-size:10px;letter-spacing:0}.top-btn,.action,.select-row,.seg button,.mode,.tab,.view-tool{font:12px Arial;letter-spacing:0;text-transform:none;border:1px solid var(--line);border-radius:7px;box-shadow:none}.top-btn:hover,.top-btn.on,.action.accent{background:var(--cobalt);color:white;border-color:var(--cobalt)}#left,#right{background:white;border-color:var(--line)}.rail-head{border-color:var(--line)}.rail-head h2{font:500 12px Arial;letter-spacing:0}.source-card{border-color:var(--line);padding:18px 14px}.source-name{font:500 13px Arial}.source-meta,.left-note{font:11px/1.6 Arial}.part-group-title{font:10px Arial;letter-spacing:.5px}.part{border-color:var(--line);border-radius:7px;margin:4px 10px}.part.on{background:#edf1ff;color:var(--cobalt)}.tabs{border-color:var(--line);padding:10px 8px;gap:3px}.tab{padding:10px 5px;border:0;background:none}.tab.on{background:#edf1ff;color:var(--cobalt)}.tab b{display:none}.section{padding:20px;border-color:var(--line)}.section-title{font:600 11px Arial;letter-spacing:0}.section-title:before{display:none}.field{margin:17px 0}.field-head{font:12px Arial}.field-head output{font:11px monospace}input[type=range]{accent-color:var(--cobalt)}input[type=range]::-webkit-slider-thumb{border-radius:50%;background:var(--cobalt)}.hint,.route-note,.warning-box,.ok-box{font:11px/1.6 Arial}.warning-box,.ok-box{border:0;border-radius:7px;padding:12px}.ok-box{background:#f0f5eb;color:#49653c}.warning-box{background:#fff3e5;color:#895d2f}.seg button.on{background:#edf1ff;color:var(--cobalt);border-color:#bbc9f7}.drawing-head{border-color:var(--line);height:76px}.drawing-title b{font:500 16px Arial;letter-spacing:-.3px}.drawing-title small{font:11px Arial;color:var(--muted)}.drawing-meta{font:10px Arial}.drawing-foot{border-color:var(--line)}#drawingBoard{background:#f8f9f7}.hero-sheet,.detail-sheet{border-color:var(--line)}.drawing-body{background-color:#f5f7f3;background-image:radial-gradient(#dbe2d6 .7px,transparent .7px);background-size:18px 18px}.detail-sheet h3{font:11px Arial;letter-spacing:0}.drawing-title .sheet-index{border:0;border-radius:50%;background:#e9eefc;color:var(--cobalt)}.workspace-switch{border:1px solid var(--line);border-radius:8px;overflow:hidden}.workspace-switch button{font:11px Arial;letter-spacing:0}.workspace-switch button.on{background:#e9eefc;color:var(--cobalt)}.lab-bridge{padding:16px 14px;border-bottom:1px solid var(--line)}.lab-bridge a{font-size:12px;color:var(--cobalt);text-decoration:none}.lab-bridge p{font-size:10px;line-height:1.6;color:var(--muted)}.lab-shared{font:11px Arial;border:1px solid var(--line);border-radius:7px;background:white;padding:8px 10px;cursor:pointer}.lab-bridge-status{font-size:11px;line-height:1.6;padding:12px 14px;background:#edf1ff;color:#3451a3}.lab-bridge-status.warn{background:#fff3e5;color:#895d2f}
+@media(max-width:1000px){:root{--left:170px;--right:290px}.project-id{display:none}.brand small{display:none}header{padding:0 12px}.top-btn{font-size:10px;padding:0 8px}.drawing-title b{font-size:13px}}
+@media(max-width:760px){html,body{overflow:auto}#app{height:auto;min-height:100dvh;display:grid;grid-template-columns:1fr;grid-template-rows:60px auto 650px auto}header{grid-column:1;grid-row:1;overflow:auto;gap:6px;white-space:nowrap}.brand{font-size:14px}.mark,.project-id{display:none}#left{grid-column:1;grid-row:2;border-right:0;max-height:200px}#workspace{grid-column:1;grid-row:3;min-width:0}#right{grid-column:1;grid-row:4;border-left:0;overflow:visible}.drawing-body{grid-template-columns:1fr!important;overflow:auto}.detail-sheet{min-height:180px}.drawing-meta{display:none}.drawing-head{padding:0 100px 0 12px}.drawing-foot{font-size:8px}.tabs{position:sticky;top:0;background:white;z-index:10}}
+</style><style>@font-face{font-family:StudioDosis;src:url(vendor/Dosis-Medium.woff2) format('woff2');font-display:swap}
+:root{--paper:#f6f3e8;--paper2:#eeeee2;--soft:#e7eadb;--soft2:#dbdfcc;--ink:#242c23;--muted:#606c57;--line:#d9dece;--line2:#b9c2ac;--cobalt:#4b613e;--chart:#c3da90}
+body.modern #toolbar,body.modern #rail,body.modern #panel{background:var(--paper)}body.modern #viewport{background-color:#eceee3}
+body.modern .lab-panel-head h2,body.modern .lab-canvas-head h2{font-family:StudioDosis,Arial,sans-serif}body.modern .brand h1{width:126px;background:url(vendor/wordmark.svg) left center/contain no-repeat;font-size:0!important;height:18px}
+.ws-dialog .studio-link{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #b8bdac;padding:10px 0}.studio-link strong{font:600 13px monospace}.studio-link small{color:#56624f}.studio-link button[aria-pressed=true]{background:#d5e3b7;border-color:#87976c}.studio-local{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.studio-local label{display:flex;align-items:center;gap:4px}.studio-local input,.studio-local select{border:1px solid #a9b49b!important;padding:4px;border-radius:3px}.studio-local input{width:66px}
+#studioProofSvg{width:100%;touch-action:none;min-height:175px;cursor:crosshair}.ws-dialog .studio-link+footer{margin-top:0}.ws-dialog .tile-mode{overflow-x:auto}
+</style></head>
+<body>
+<div id="app">
+  <header>
+    <div class="mark"></div>
+    <div class="brand">MOLDWARE<small>COMPUTATIONAL POTTERY · TOOLING BENCH · V0.3</small></div>
+    <div class="project-id"><b id="projectHeaderName">DEMO_RELIEF_TUMBLER</b><br><span id="projectHeaderMeta">WORKING MOLD · RADIAL 3S + 1B</span></div>
+    <button class="top-btn" id="demoBtn">Demo</button>
+    <button class="top-btn" id="importBtn">Import STL</button>
+    <div class="head-spacer"></div>
+    <button class="top-btn" id="saveBtn">Save Plan</button>
+    <button class="top-btn" id="loadBtn">Load</button>
+    <input id="fileInput" type="file" accept=".stl">
+    <input id="planInput" type="file" accept=".json,.mold.json">
+  </header>
+
+  <aside id="left">
+    <div class="rail-head"><h2>MOLD ASSEMBLY</h2><span class="tiny">PARTS</span></div>
+    <div class="source-card"><div class="eyebrow tiny">SOURCE</div><div class="source-name" id="sourceName">Demo Relief Tumbler</div><div class="source-meta" id="sourceMeta">112 × 86 mm · radial-compatible</div></div>
+    <div class="part-group-title">WORKING PLASTER</div>
+    <div id="partList"></div>
+    <div class="left-note">Each plaster part is also its printable positive master. Silicone tooling is derived without changing the working-mold geometry.</div>
+  </aside>
+
+  <main id="workspace" class="drawing-view">
+    <div id="workspaceToolbar"><span id="benchHint">BLUE DIMENSIONS ARE EDITABLE</span></div>
+    <canvas id="gl"></canvas>
+    <div class="workspace-switch" aria-label="Workspace representation"><button class="on" id="drawingViewBtn">Drawing</button><button id="modelViewBtn">3D Model</button></div>
+    <section id="drawingBoard" aria-label="Contextual mold drawing">
+      <div class="drawing-head">
+        <div class="drawing-title"><span class="sheet-index" id="drawingStep">01</span><span><b id="drawingTitle">Working Mold / Assembly Section</b><small id="drawingSubtitle">Primary geometry and pouring spare</small></span></div>
+        <div class="drawing-meta"><div>Assembly<b id="drawingAssembly">3S + 1B</b></div><div>Units<b>MM</b></div><div>Scale<b id="drawingScale">FIT</b></div></div>
+      </div>
+      <div class="drawing-body">
+        <div class="hero-sheet" id="heroDrawing"></div>
+        <div class="detail-sheet plan-sheet"><h3 id="detailTitleA">B · Horizontal section</h3><div id="detailDrawingA"></div></div>
+        <div class="detail-sheet measure-sheet"><h3 id="detailTitleB">C · Pour / Trim</h3><div id="detailDrawingB"></div></div>
+        <div id="orthoSheet" class="detail-sheet"><h3 id="orthoTitle">D · Selected part / Orthographic</h3><div class="ortho-nav"><button data-ortho="front">Front</button><button data-ortho="top">Top</button><button data-ortho="side">Side</button><button data-ortho="iso" class="on">Iso</button><button id="orthoCut" aria-pressed="false">Cut</button></div><div id="orthoStage"><canvas id="orthoCanvas" aria-label="Selected mold piece, drag to orbit orthographically" tabindex="0"></canvas><span id="orthoEmpty"></span></div><small id="orthoHint">DRAG TO ROTATE · PARALLEL PROJECTION</small></div>
+      </div>
+      <div class="drawing-foot"><div class="status"><span id="drawingContext">01 MOLD / DEFINE WORKING TOOL</span><span>SELECTED <b id="drawingSelected">SIDE A</b></span><span id="drawingRoute">SILICONE TOOL</span></div><span class="valid" id="drawingValidity">GEOMETRY LIVE</span></div>
+    </section>
+    <div class="vp-help">drag orbit / shift pan / wheel zoom<br>click a mold piece to select</div>
+    <div class="view-modes">
+      <button class="mode" data-mode="part">Part</button>
+      <button class="mode on" data-mode="mold">Mold</button>
+      <button class="mode" data-mode="explode">Explode</button>
+      <button class="mode" data-mode="undercut">Undercut</button>
+      <button class="mode" data-mode="tooling">Tooling</button>
+    </div>
+    <div class="view-tools" aria-label="Viewport tools">
+      <button class="view-tool" id="viewShade" title="High-contrast plaster shading"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16"/></svg></button>
+      <button class="view-tool" id="viewWire" title="Wire overlay"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 5 8-5M12 12v9"/></svg></button>
+      <button class="view-tool on" id="viewGrid" title="Ground grid"><svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18M7 3v18M12 3v18M17 3v18"/></svg></button>
+      <button class="view-tool" id="viewRotate" title="Auto-rotate"><svg viewBox="0 0 24 24"><path d="M20 8V3l-2 2a8 8 0 1 0 2 10M20 3h-5"/></svg></button>
+      <button class="view-tool" id="viewFit" title="Fit visible geometry"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="axis-legend" id="axisLegend"><span><i style="background:var(--chart)"></i>clean pull</span><span><i style="background:var(--orange)"></i>marginal</span><span><i style="background:var(--pink)"></i>trapped / alternate axis</span></div>
+    <div class="vp-bottom">
+      <div class="readout" id="readout">MOLD <b>3 SIDE + BASE</b><br>MIN WALL <b>38 MM</b></div>
+      <div class="readout" id="analysisReadout">ANALYSIS <b>NOT RUN</b><br>PROFILE <b>RADIAL MVP</b></div>
+    </div>
+  </main>
+
+  <aside id="right">
+    <div class="tabs"><button class="tab on" data-tab="plan"><b>01</b>Mold</button><button class="tab" data-tab="check"><b>02</b>Release</button><button class="tab" data-tab="decomp"><b>03</b>Pieces</button><button class="tab" data-tab="tool"><b>04</b>Fabricate</button></div>
+    <div class="panel on" id="panel-plan">
+      <div class="section">
+        <div class="section-title">MOLD TOPOLOGY</div>
+        <div class="field"><div class="field-head"><span>Side pieces</span><output id="pieceCountOut">3</output></div><input id="pieceCount" type="range" min="2" max="6" step="1" value="3"></div>
+        <div class="field"><div class="field-head"><span>Seam rotation</span><output id="seamOut">0°</output></div><input id="seam" type="range" min="0" max="120" step="1" value="0"></div>
+        <div class="field"><div class="field-head"><span>Base split</span><output id="baseSplitOut">13%</output></div><input id="baseSplit" type="range" min="5" max="35" step="1" value="13"></div>
+        <div class="hint">The first build uses radial side pieces plus a downward base plug. The analyzer still searches non-radial release directions for trapped regions.</div>
+      </div>
+      <div class="section">
+        <div class="section-title">PLASTER + POURING SPARE</div>
+        <div class="field"><div class="field-head"><span>Minimum surround</span><output id="plasterOut">38 <small>mm</small></output></div><input id="plaster" type="range" min="25" max="60" step="1" value="38"></div>
+        <div class="field"><div class="field-head"><span>Spare height</span><output id="reservoirOut">18 <small>mm</small></output></div><input id="reservoir" type="range" min="6" max="40" step="1" value="18"></div>
+        <div class="field"><div class="field-head"><span>Funnel flare</span><output id="pourFlareOut">6 <small>mm</small></output></div><input id="pourFlare" type="range" min="0" max="20" step=".5" value="6"></div>
+        <div class="field"><div class="field-head"><span>Trim shoulder</span><output id="trimStepOut">0.8 <small>mm</small></output></div><input id="trimStep" type="range" min="0" max="2.5" step=".1" value=".8"></div>
+        <div class="field"><div class="field-head"><span>Shoulder transition</span><output id="trimBandOut">1.2 <small>mm</small></output></div><input id="trimBand" type="range" min=".5" max="4" step=".1" value="1.2"></div>
+        <div class="field"><div class="field-head"><span>Exterior chamfer</span><output id="chamferOut">2 <small>mm</small></output></div><input id="chamfer" type="range" min="0" max="6" step=".5" value="2"></div>
+        <div id="pourWarning" class="ok-box">Pouring spare leaves a generous plaster wall at the mouth.</div>
+        <div class="hint">The spare casts a removable clay collar above the finished rim. The shoulder defines the trim line; flare opens the mouth for pouring and topping up slip.</div>
+      </div>
+      <div class="section collapsible collapsed">
+        <div class="section-title">REGISTRATION</div>
+        <div class="field"><div class="field-head"><span>Teeth per wedge</span><output id="toothCountOut">3</output></div><input id="toothCount" type="range" min="1" max="5" step="1" value="3"></div>
+        <div class="field"><div class="field-head"><span>Tooth width</span><output id="keySizeOut">12 <small>mm</small></output></div><input id="keySize" type="range" min="6" max="20" step="1" value="12"></div>
+        <div class="field"><div class="field-head"><span>Tooth depth</span><output id="keyDepthOut">3 <small>mm</small></output></div><input id="keyDepth" type="range" min="1" max="5" step=".25" value="3"></div>
+        <div class="field"><div class="field-head"><span>Fit allowance</span><output id="keyClearOut">0.30 <small>mm</small></output></div><input id="keyClear" type="range" min="0" max=".8" step=".05" value=".3"></div>
+        <div class="field-head"><span>Outer end</span></div><div class="seg" id="toothExit"><button data-v="captured">Captured</button><button class="on" data-v="through">Through rails</button></div>
+        <div class="hint">Through rails stay open at the mold perimeter, allowing each side wedge to slide outward. Captured teeth taper closed and require the side piece to lift before sliding.</div>
+      </div>
+      <div class="section collapsible collapsed">
+        <div class="section-title">3D MODEL VIEW</div>
+        <div class="field"><div class="field-head"><span>Explode distance</span><output id="explodeOut">24%</output></div><input id="explode" type="range" min="0" max="100" step="1" value="24"></div>
+        <div class="toggle"><span>Section cut</span><button class="switch" id="sectionToggle"></button></div>
+        <div class="field" id="sectionField" style="display:none"><div class="field-head"><span>Section height</span><output id="sectionYOut">55%</output></div><input id="sectionY" type="range" min="0" max="100" value="55"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-check">
+      <div class="section">
+        <div class="section-title">RELEASE ANALYSIS</div>
+        <div class="metrics"><div class="metric"><b id="releasePct">—</b><span>assigned pull clear</span></div><div class="metric"><b id="riskCount">—</b><span>sampled risks</span></div></div>
+        <div id="checkMessage" class="warning-box">Run Analyze to screen draft and line-of-pull occlusion. This is a fabrication diagnostic, not a guarantee of release.</div>
+        <div class="action-row"><button class="action accent full" id="analyzePanelBtn">Run undercut analysis</button></div>
+      </div>
+      <div class="section">
+        <div class="section-title">ALTERNATIVE AXES</div>
+        <div class="hint">When a region is trapped in its assigned radial piece, Mold Lab tests upward, downward, orthogonal, and diagonal pull directions.</div>
+        <div class="direction-list" id="directionList"><div class="direction"><span>—</span><div class="bar"><i style="width:0"></i></div><b>WAIT</b></div></div>
+      </div>
+      <div class="section">
+        <div class="section-title">PROPOSED REMOVAL</div>
+        <div class="step-list" id="removalSteps"><div class="step">Side pieces pull radially outward.</div><div class="step">Lift the clay casting from the base registration.</div><div class="step">Remove the base plug downward.</div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-decomp">
+      <div class="section">
+        <div class="section-title">GUIDED DECOMPOSITION</div>
+        <div class="hint">Mold Lab groups nearby trapped regions, ranks compatible pull axes, and proposes the smallest useful set of auxiliary pieces.</div>
+        <select class="select-row" id="autoStrategy"><option value="balanced">Balanced · coverage / simplicity</option><option value="minimum">Minimum pieces</option><option value="coverage">Maximum release coverage</option></select>
+        <div class="field"><div class="field-head"><span>Auxiliary piece limit</span><output id="autoPieceLimitOut">3</output></div><input id="autoPieceLimit" type="range" min="1" max="6" step="1" value="3"></div>
+        <div id="clusterSummary" class="warning-box">Run the release analysis before generating a piece plan.</div>
+        <div class="action-row"><button class="action accent full" id="autoSegmentBtn">Generate best piece plan</button></div>
+      </div>
+      <div class="section">
+        <div class="section-title">REGION PROPOSALS</div>
+        <div class="hint">Each card represents one spatially connected undercut region. Add or dismiss them individually after generating the automatic set.</div>
+        <div id="proposalList"><div class="warning-box">Run Analyze first to generate multi-axis piece proposals.</div></div>
+      </div>
+      <div class="section collapsible collapsed">
+        <div class="section-title">MANUAL PARTING PLANE</div>
+        <select class="select-row" id="manualParent"></select>
+        <div class="field"><div class="field-head"><span>Position around</span><output id="manualAzimuthOut">0°</output></div><input id="manualAzimuth" type="range" min="0" max="359" step="1" value="0"></div>
+        <div class="field"><div class="field-head"><span>Position height</span><output id="manualHeightOut">55%</output></div><input id="manualHeight" type="range" min="10" max="95" step="1" value="55"></div>
+        <div class="field"><div class="field-head"><span>Pull azimuth</span><output id="manualPullAzOut">0°</output></div><input id="manualPullAz" type="range" min="0" max="359" step="1" value="0"></div>
+        <div class="field"><div class="field-head"><span>Pull elevation</span><output id="manualPullElOut">0°</output></div><input id="manualPullEl" type="range" min="-80" max="80" step="1" value="0"></div>
+        <div class="field"><div class="field-head"><span>Cut depth</span><output id="manualDepthOut">14 <small>mm</small></output></div><input id="manualDepth" type="range" min="4" max="45" step="1" value="14"></div>
+        <div class="action-row"><button class="action accent full" id="addManualCut">Create auxiliary piece</button></div>
+      </div>
+      <div class="section" id="selectedAuxSection">
+        <div class="section-title">SELECTED AUXILIARY PIECE</div>
+        <div id="auxEmpty" class="hint">Select an auxiliary piece in the left rail to edit its pull and parting plane.</div>
+        <div id="auxControls" style="display:none">
+          <div id="auxError" class="warning-box" style="display:none"></div>
+          <div class="field"><div class="field-head"><span>Pull azimuth</span><output id="auxAzOut">0°</output></div><input id="auxAz" type="range" min="0" max="359" step="1" value="0"></div>
+          <div class="field"><div class="field-head"><span>Pull elevation</span><output id="auxElOut">0°</output></div><input id="auxEl" type="range" min="-80" max="80" step="1" value="0"></div>
+          <div class="field"><div class="field-head"><span>Cut depth</span><output id="auxDepthOut">14 <small>mm</small></output></div><input id="auxDepth" type="range" min="4" max="45" step="1" value="14"></div>
+          <div class="action-row"><button class="action" id="removeAux">Remove piece</button><button class="action" id="clearAux">Clear all</button></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title">REMOVAL ORDER</div>
+        <div id="sequenceStatus" class="ok-box">No auxiliary pieces yet. Radial removal order is clear.</div>
+        <div class="step-list" id="decompSteps"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-tool">
+      <div class="section">
+        <div class="section-title">FABRICATION ROUTE</div>
+        <div class="seg route-choice" id="fabricationRoute"><button class="on" data-v="silicone">Silicone Tool</button><button data-v="direct">Direct Plaster</button></div>
+        <div class="route-note" id="routeNote">Print each plaster part as a positive master, cast a silicone negative, then pour the working plaster.</div>
+      </div>
+      <div class="section">
+        <div class="section-title">SELECTED MASTER</div>
+        <div class="metrics"><div class="metric"><b id="masterVolume">—</b><span>plaster volume</span></div><div class="metric"><b id="masterMass">—</b><span>wet plaster mass</span></div></div>
+        <div class="hint" id="selectedMasterHint">The selected working plaster part is exported unchanged as a positive printable master.</div>
+      </div>
+      <div class="section route-section silicone-route on">
+        <div class="section-title">SILICONE NEGATIVE</div>
+        <div class="field"><div class="field-head"><span>Silicone surround</span><output id="siliconeOut">15 <small>mm</small></output></div><input id="silicone" type="range" min="8" max="30" step="1" value="15"></div>
+        <div class="field"><div class="field-head"><span>Pour-face margin</span><output id="pourMarginOut">20 <small>mm</small></output></div><input id="pourMargin" type="range" min="8" max="40" step="1" value="20"></div>
+        <div class="field"><div class="field-head"><span>Silicone density</span><output id="densityOut">1.12 <small>g/cc</small></output></div><input id="density" type="range" min=".95" max="1.35" step=".01" value="1.12"></div>
+        <div class="toggle"><span>Rigid support jacket</span><button class="switch on" id="jacketToggle"></button></div>
+        <div class="metrics"><div class="metric"><b id="siliconeVolume">—</b><span>silicone volume</span></div><div class="metric"><b id="siliconeMass">—</b><span>silicone mass</span></div></div>
+        <div class="action-row"><button class="action accent" id="exportSelected">Export master STL</button><button class="action" id="exportAll">Export all parts</button></div>
+      </div>
+      <div class="section route-section direct-route">
+        <div class="section-title">SACRIFICIAL CASTING TRAY</div>
+        <div class="field"><div class="field-head"><span>Printed wall</span><output id="trayWallOut">1.6 <small>mm</small></output></div><input id="trayWall" type="range" min="0.8" max="3" step=".1" value="1.6"></div>
+        <div class="field"><div class="field-head"><span>Panel thickness</span><output id="trayPanelOut">2.4 <small>mm</small></output></div><input id="trayPanel" type="range" min="1.2" max="5" step=".2" value="2.4"></div>
+        <div class="field"><div class="field-head"><span>Panel clearance</span><output id="trayClearOut">0.40 <small>mm</small></output></div><input id="trayClear" type="range" min="0.15" max="1.2" step=".05" value=".4"></div>
+        <div class="field"><div class="field-head"><span>Panel seat flare</span><output id="traySeatOut">1.2 <small>mm</small></output></div><input id="traySeat" type="range" min="0" max="1.5" step=".1" value="1.2"></div>
+        <div class="field"><div class="field-head"><span>Pour lip</span><output id="trayLipOut">8 <small>mm</small></output></div><input id="trayLip" type="range" min="3" max="16" step="1" value="8"></div>
+        <div id="directStatus" class="ok-box direct-status"><strong>RADIAL WEDGE READY</strong><span>Tray body and two removable end panels will be generated in casting orientation.</span></div>
+        <div class="metrics"><div class="metric"><b id="trayVolume">—</b><span>printed tray volume</span></div><div class="metric"><b id="trayParts">3</b><span>printable components</span></div></div>
+        <div class="action-row"><button class="action accent" id="exportTraySelected">Export tray set</button><button class="action" id="exportTrayAll">Full direct set</button></div>
+        <div class="route-note warn">The end panels widen toward their outside face, creating a self-centering seat against the tray rim. Radial wedges and the base plug are supported; auxiliary pieces still require the queued shell pass.</div>
+      </div>
+      <div class="section route-section direct-route">
+        <div class="section-title">CAST PREPARATION</div>
+        <div class="step-list"><div class="step">Dry-fit both end panels and seal their exterior seams with tape.</div><div class="step">Seal the printed liner and check it for leaks before mixing plaster.</div><div class="step">Level the flat pour plane, fill below the lip, and break away the shell only after the plaster has set.</div></div>
+        <div class="route-note warn">The exported bodies are oriented for casting, but this phase does not yet generate fitted support cradles. Block or cradle each shell securely before pouring.</div>
+      </div>
+      <div class="section route-section silicone-route on">
+        <div class="section-title">PRINT PREPARATION</div>
+        <div class="seg" id="printMode"><button class="on" data-v="fdm">FDM</button><button data-v="sla">Resin</button></div>
+        <div class="hint" id="printHint">Seal and sand the master: layer lines transfer through silicone, plaster, and finally into clay. Print the broad exterior face down when practical.</div>
+        <div class="ok-box">The silicone is cast around this master; it is not exported as printable solid rubber. The translucent volume in Tooling view is the calculated mold-box envelope.</div>
+      </div>
+      <div class="section">
+        <div class="section-title">FABRICATION PACKAGE</div>
+        <select class="select-row" id="materialProfile"><option value="studio">Studio pottery plaster</option><option value="no1">No. 1 pottery plaster</option><option value="custom">Custom / measured</option></select>
+        <div class="field"><div class="field-head"><span>Water / plaster</span><output id="waterRatioOut">70</output></div><input id="waterRatio" type="range" min="55" max="85" step="1" value="70"></div>
+        <div class="field"><div class="field-head"><span>Clay shrinkage</span><output id="clayShrinkOut">12%</output></div><input id="clayShrink" type="range" min="0" max="22" step=".5" value="12"></div>
+        <div class="metrics"><div class="metric"><b id="totalPlaster">—</b><span>total wet plaster</span></div><div class="metric"><b id="firedScale">—</b><span>master scale</span></div></div>
+        <div class="action-row"><button class="action" id="buildSheetBtn">Build sheet</button><button class="action" id="couponBtn">Fit coupon STL</button></div>
+      </div>
+    </div>
+    <div class="workflow-nav"><button id="workflowBack">Back</button><div class="workflow-state" id="workflowState">01 · Define the working mold</div><button id="workflowNext">Check release</button></div>
+  </aside>
+</div>
+<div id="toast"></div>
+<form id="dimensionEditor" hidden aria-label="Edit drawing dimension"><label for="dimensionValue" id="dimensionLabel"></label><div><input id="dimensionValue" type="number" required><span id="dimensionUnit"></span></div><small id="dimensionRange"></small><p id="dimensionError" role="alert"></p><div><button type="submit">Apply ↵</button><button type="button" id="dimensionCancel">Cancel</button></div></form>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script>
+(()=>{
+'use strict';
+const TAU=Math.PI*2,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+const state={mode:'mold',tab:'plan',workspaceView:'drawing',pieceCount:3,seamDeg:0,baseSplit:.13,plaster:38,reservoir:18,pourFlare:6,trimStep:.8,trimBand:1.2,chamfer:2,toothCount:3,toothExit:'through',keySize:12,keyDepth:3,keyClear:.3,explode:.24,section:false,sectionY:.55,selected:'side-0',fabricationRoute:'silicone',trayWall:1.6,trayPanel:2.4,trayClear:.4,traySeat:1.2,trayLip:8,silicone:15,pourMargin:20,density:1.12,jacket:true,printMode:'fdm',viewContrast:false,viewWire:false,viewGrid:true,viewRotate:false,sourceName:'Demo Relief Tumbler',analysis:null,auxCuts:[],autoStrategy:'balanced',autoPieceLimit:3,dismissedProposals:[],manualAz:60,manualHeight:.55,manualPullAz:60,manualPullEl:0,manualDepth:14,materialProfile:'no1',waterRatio:70,clayShrink:.12};
+let field=null,sourceGeometry=null,analysisGeometry=null,partData=[],toastTimer=null;
+const canvas=$('#gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x0c1119);renderer.outputEncoding=THREE.sRGBEncoding;renderer.localClippingEnabled=true;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,2000);camera.position.set(235,165,255);
+const controls=new THREE.OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.07;controls.target.set(0,58,0);controls.minDistance=90;controls.maxDistance=750;
+scene.add(new THREE.HemisphereLight(0xf7f1df,0x1a2230,1.1));const keyLight=new THREE.DirectionalLight(0xffffff,1.15);keyLight.position.set(-130,220,150);scene.add(keyLight);const rimLight=new THREE.DirectionalLight(0x8eaeff,.65);rimLight.position.set(180,100,-120);scene.add(rimLight);
+const grid=new THREE.GridHelper(500,20,0x253042,0x18202d);grid.position.y=-24;scene.add(grid);
+const vesselGroup=new THREE.Group(),moldGroup=new THREE.Group(),toolGroup=new THREE.Group(),analysisGroup=new THREE.Group(),proposalGroup=new THREE.Group();scene.add(vesselGroup,moldGroup,toolGroup,analysisGroup,proposalGroup);
+const clippingPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),10000);
+const mats={
+  clay:new THREE.MeshStandardMaterial({color:0xe9e4d8,roughness:.77,metalness:0,side:THREE.DoubleSide,clippingPlanes:[clippingPlane],vertexColors:false}),
+  plaster:new THREE.MeshStandardMaterial({color:0xdad3c2,roughness:.9,metalness:0,transparent:true,opacity:.84,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]}),
+  plasterContrast:new THREE.MeshPhongMaterial({color:0xeee8da,shininess:24,specular:0x59657a,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]}),
+  selected:new THREE.MeshStandardMaterial({color:0x315cff,roughness:.7,transparent:true,opacity:.92,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]}),
+  ghost:new THREE.MeshStandardMaterial({color:0xdad3c2,roughness:.9,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false,clippingPlanes:[clippingPlane]}),
+  heat:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]}),
+  risk:new THREE.PointsMaterial({color:0xff557d,size:3.3,sizeAttenuation:true,depthTest:false}),
+  silicone:new THREE.MeshPhysicalMaterial({color:0x29b9a7,roughness:.25,transparent:true,opacity:.17,side:THREE.DoubleSide,depthWrite:false,clippingPlanes:[clippingPlane]}),
+  jacket:new THREE.LineBasicMaterial({color:0xc7ff12,transparent:true,opacity:.9}),
+  wire:new THREE.MeshBasicMaterial({color:0x273650,wireframe:true,transparent:true,opacity:.13,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,clippingPlanes:[clippingPlane]}),
+  tray:new THREE.MeshStandardMaterial({color:0x315cff,roughness:.72,metalness:0,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]}),
+  panel:new THREE.MeshStandardMaterial({color:0xc7ff12,roughness:.76,metalness:0,side:THREE.DoubleSide,clippingPlanes:[clippingPlane]})
+};
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),1800);}
+// Drawing sheets use exported part meshes, not schematic stand-ins.
+const draft={renderer:null,scene:null,camera:null,controls:null,group:null,geometry:null,cut:false,slice:null,sectionCache:new WeakMap(),editor:null};
+let svgSerial=0;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function projectSlug(){return state.sourceName.replace(/[^a-z0-9]+/gi,'_').toUpperCase()||'VESSEL_01';}
+function pathFromPoints(points,close=false){return points.length?'M'+points.map(p=>p.map(v=>v.toFixed(2)).join(',')).join('L')+(close?'Z':''):'';}
+function svgDoc(body,view='0 0 600 520'){
+  const id='sheet'+(++svgSerial);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+view+'" preserveAspectRatio="xMidYMid meet" role="group"><defs><pattern id="'+id+'h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V7" stroke="#aab0b5" stroke-width=".7"/></pattern><marker id="'+id+'a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#10203d"/></marker></defs>'+body.replace(/url\(#hatch\)/g,'url(#'+id+'h)').replace(/url\(#arrow\)/g,'url(#'+id+'a)')+'</svg>';
+}
+function selectedAngle(){const p=selectedPart(),center=p&&p.kind!=='base'?Math.atan2(p.pull.x,p.pull.z):seamStart()+Math.PI/2;/* Offset the cut from coplanar mesh seams; display the actual angle on the sheet. */return center+Math.PI/360;}
+function paramLabel(id){return $('#'+id)?.closest('.field')?.querySelector('.field-head span')?.textContent||id;}
+function paramUnit(id){return ['pieceCount','toothCount','waterRatio'].includes(id)?'':id==='seam'?'°':['baseSplit','sectionY','explode','clayShrink'].includes(id)?'%':id==='density'?'g/cc':'mm';}
+function editDim(id,x,y,label,width=86){
+  const input=$('#'+id);if(!input)return'';
+  const val=Number(input.value),step=Number(input.step||1),digits=step<.1?2:step<1?1:0;
+  return '<g class="dw-edit" data-edit="'+id+'" role="button" tabindex="0" aria-label="Edit '+esc(paramLabel(id))+'"><title>Edit '+esc(paramLabel(id))+'</title><text class="dw-small" x="'+x+'" y="'+(y-8)+'">'+esc(label||paramLabel(id).toUpperCase())+'</text><rect x="'+x+'" y="'+y+'" width="'+width+'" height="27"/><text x="'+(x+6)+'" y="'+(y+18)+'">'+val.toFixed(digits)+' '+paramUnit(id)+'</text></g>';
+}
+function dimH(x1,x2,y,label){return '<path class="dw-dim" marker-start="url(#arrow)" marker-end="url(#arrow)" d="M'+x1+' '+y+'H'+x2+'"/><text class="dw-note" text-anchor="middle" x="'+((x1+x2)/2)+'" y="'+(y-8)+'">'+label+'</text>';}
+function meshSlice(geometry,normal,constant){
+  let cache=draft.sectionCache.get(geometry);if(!cache){cache=new Map();draft.sectionCache.set(geometry,cache);}
+  const key=normal.toArray().map(v=>v.toFixed(5)).join(',')+':'+constant.toFixed(4);
+  if(cache.has(key))return cache.get(key);
+  const pos=geometry.attributes.position,idx=geometry.index,N=idx?idx.count:pos.count,segments=[];
+  for(let i=0;i<N;i+=3){
+    const v=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(pos,idx?idx.getX(i+j):i+j));
+    const d=v.map(p=>normal.dot(p)+constant),hits=[];
+    for(let j=0;j<3;j++){
+      const k=(j+1)%3;
+      if(Math.abs(d[j])<1e-7)hits.push(v[j]);
+      if((d[j]<-1e-7&&d[k]>1e-7)||(d[j]>1e-7&&d[k]<-1e-7))hits.push(v[j].clone().lerp(v[k],d[j]/(d[j]-d[k])));
+    }
+    const uniq=hits.filter((p,j)=>hits.findIndex(q=>q.distanceToSquared(p)<1e-12)===j);
+    if(uniq.length===2)segments.push(uniq);
+  }
+  const result={segments,loops:segmentLoops(segments)};
+  if(cache.size>16)cache.clear();cache.set(key,result);return result;
+}
+function slicePaths(part,normal,constant,project){
+  const cut=meshSlice(part.geometry,normal,constant),loops=cut.loops.map(l=>pathFromPoints(l.map(project),true)).join(' ');
+  const outline=cut.segments.map(s=>pathFromPoints(s.map(project))).join(' ');
+  const selected=part.id===state.selected;
+  return '<g data-part="'+esc(part.id)+'" role="button" tabindex="0" aria-label="Select '+esc(part.name)+'"><title>'+esc(part.name)+'</title>'+
+    (loops?'<path class="dw-pick '+(selected?'dw-selected':'dw-mold')+'" style="fill:'+(selected?'#315cff22':'url(#hatch)')+'" fill-rule="evenodd" d="'+loops+'"/>':'')+
+    '<path class="'+(selected?'dw-cobalt':'dw-line')+'" d="'+outline+'" pointer-events="none"/></g>';
+}
+function assemblySectionSVG(){
+  const theta=selectedAngle(),n=new THREE.Vector3(Math.cos(theta),0,-Math.sin(theta)),u=new THREE.Vector3(Math.sin(theta),0,Math.cos(theta));
+  const lo=lowerY(),hi=field.yMax+state.reservoir,s=Math.min(320/(hi-lo),290/(outerR()*2)),X=x=>300+x*s,Y=y=>420-(y-lo)*s;
+  const project=p=>[X(p.dot(u)),Y(p.y)],layers=partData.map(p=>slicePaths(p,n,0,project)).join('');
+  const sectionY=lerp(field.yMin,field.yMax,state.sectionY),rim=Y(field.yMax);
+  return svgDoc('<text class="dw-title" x="18" y="24">A—A / ASSEMBLY SECTION</text><text class="dw-small" x="18" y="44">ACTUAL MESH CUT · '+esc((selectedPart()||{}).name||'ASSEMBLY').toUpperCase()+' · '+(angleWrap(theta)*180/Math.PI).toFixed(1)+'°</text>'+
+    '<path class="dw-center" d="M300 72V446"/>'+layers+
+    '<path class="dw-center" d="M135 '+rim+'H465"/><text class="dw-small" x="455" y="'+(rim-5)+'">TRIM</text>'+
+    '<path class="dw-cobalt" stroke-dasharray="5 4" d="M140 '+Y(sectionY)+'H460"/><text class="dw-note" x="125" y="'+(Y(sectionY)+4)+'">B</text>'+
+    '<path class="dw-dim" d="M450 '+Y(hi)+'H484V99M'+X(outerR())+' 260H489M'+X(-outerR())+' '+Y(baseY())+'H112"/>'+
+    editDim('reservoir',492,101,'SPARE',90)+editDim('plaster',492,243,'SURROUND',90)+editDim('baseSplit',18,350,'BASE SPLIT',96)+editDim('sectionY',18,230,'B—B HEIGHT',96)+
+    dimH(X(-outerR()),X(outerR()),462,(outerR()*2).toFixed(1)+' mm overall')+
+    '<text class="dw-small" x="18" y="506">HATCH = PLASTER · BLUE = SELECTED · BLANK = CAVITY</text>');
+}
+function partingPlanSVG(){
+  const y=lerp(field.yMin,field.yMax,state.sectionY),normal=new THREE.Vector3(0,1,0),R=outerR(),s=112/R,cx=200,cy=148;
+  const project=p=>[cx+p.x*s,cy-p.z*s],cuts=partData.map(p=>slicePaths(p,normal,-y,project)).join('');
+  const th=selectedAngle(),dx=Math.sin(th)*125,dy=-Math.cos(th)*125;
+  return svgDoc('<text class="dw-small" x="10" y="17">B—B · Y '+y.toFixed(1)+' mm · CLICK A PIECE</text>'+
+    '<path class="dw-center" d="M55 '+cy+'H345M'+cx+' 25V276"/>'+cuts+
+    '<path class="dw-cobalt" stroke-dasharray="5 4" d="M'+(cx-dx)+' '+(cy-dy)+'L'+(cx+dx)+' '+(cy+dy)+'"/>'+
+    '<text class="dw-note" x="'+(cx+dx+5)+'" y="'+(cy+dy)+'">A</text>'+
+    editDim('seam',18,307,'SEAM ROTATION',95)+editDim('pieceCount',150,307,'SIDE PIECES',95)+editDim('sectionY',282,307,'CUT HEIGHT',95),'0 0 400 350');
+}
+function detailSVG(){
+  if(state.tab==='tool'){
+    const direct=state.fabricationRoute==='direct';
+    return svgDoc('<text class="dw-title" x="18" y="25">'+(direct?'DIRECT PLASTER / TRAY':'SILICONE TOOL / ENVELOPE')+'</text><text class="dw-small" x="18" y="45">PROCESS DIAGRAM · NOT TO SCALE · SEE 3D MODEL FOR TOOLING</text>'+
+      '<path class="dw-line" d="M70 79v80h450V79M100 79v56h390V79"/><path class="dw-mold" style="fill:url(#hatch)" d="M130 86h320v48H130Z"/>'+
+      '<text class="dw-note" x="270" y="113">PLASTER PART</text>'+
+      (direct?editDim('trayWall',20,196,'PRINT WALL')+editDim('trayPanel',160,196,'END PANEL')+editDim('trayClear',300,196,'PANEL FIT')+editDim('traySeat',440,196,'SEAT FLARE'):
+        editDim('silicone',20,196,'SURROUND')+editDim('pourMargin',195,196,'POUR MARGIN')+editDim('density',390,196,'DENSITY',110)),'0 0 600 245');
+  }
+  if(state.selected==='base'||state.tab==='decomp'){
+    // Tangential tooth profile uses the same baseRegister function as the mesh builder.
+    const r=lerp(field.maxR,outerR(),.56),center=seamStart()+registrationToothCenters()[0],span=state.keySize/r*1.8,pts=[];
+    for(let i=0;i<=80;i++){const t=center+(i/80-.5)*span;pts.push([90+i/80*350,147-baseRegister(t,.56)*12]);}
+    const female=pts.map(([x,y])=>[x,y-state.keyClear*12]);
+    return svgDoc('<text class="dw-title" x="18" y="25">C / BASE REGISTRATION</text><text class="dw-small" x="18" y="45">TANGENTIAL PROFILE · '+(state.toothExit==='through'?'OPEN RADIAL EXIT':'CAPTURED EXIT / LIFT REQUIRED')+' · DEPTH EXAGGERATED</text>'+
+      '<path class="dw-mold" style="fill:url(#hatch)" d="'+pathFromPoints([[90,175],...pts,[440,175]],true)+'"/><path class="dw-cobalt" d="'+pathFromPoints(female)+'"/>'+
+      editDim('keySize',20,211,'WIDTH')+editDim('keyDepth',170,211,'DEPTH')+editDim('keyClear',320,211,'ALLOWANCE')+editDim('toothCount',470,211,'TEETH / WEDGE'),'0 0 600 250');
+  }
+  const theta=selectedAngle(),rim=field.radius(theta,field.yMax),profile=[];
+  const vscale=92/state.reservoir;
+  for(let i=0;i<=60;i++){const y=field.yMax+state.reservoir*i/60;profile.push([300+(spareRadius(theta,y)-rim)*7,153-(y-field.yMax)*vscale]);}
+  return svgDoc('<text class="dw-title" x="18" y="25">C / POUR + TRIM SHOULDER</text><text class="dw-small" x="18" y="45">ENLARGED PROFILE · RADIAL OFFSET ×7 · TRANSITION IS NOT A FILLET RADIUS</text>'+
+    '<path class="dw-mold" style="fill:url(#hatch)" d="'+pathFromPoints([...profile,[510,61],[510,174],[300,174]],true)+'"/>'+
+    '<path class="dw-center" d="M200 153H540"/><text class="dw-note" x="110" y="157">TRIM DATUM</text>'+
+    editDim('pourFlare',20,204,'FLARE')+editDim('trimStep',165,204,'TRIM STEP')+editDim('trimBand',310,204,'TRANSITION')+editDim('chamfer',455,204,'CHAMFER'),'0 0 600 245');
+}
+function releaseSVG(){
+  const a=state.analysis,p=selectedPart(),risks=a?a.risks.filter(r=>!p||r.parentId===p.id):[];
+  const W=520,H=310,x0=45,y0=100;
+  let points='';for(const r of risks){const q=r.point,theta=angleWrap(Math.atan2(q[0],q[2])),x=x0+theta/TAU*W,y=y0+H-(q[1]-field.yMin)/field.height*H;points+='<circle class="dw-risk" cx="'+x+'" cy="'+y+'" r="3"/>';}
+  let seams='';for(let i=0;i<state.pieceCount;i++){const x=x0+angleWrap(seamStart()+i*TAU/state.pieceCount)/TAU*W;seams+='<path class="dw-center" d="M'+x+' '+y0+'v'+H+'"/>';}
+  return svgDoc('<text class="dw-title" x="18" y="25">A / RELEASE SAMPLE MAP</text><text class="dw-small" x="18" y="46">CYLINDRICAL UNWRAP · '+esc(p?p.name:'ASSEMBLY').toUpperCase()+'</text>'+
+    '<rect class="dw-line" x="'+x0+'" y="'+y0+'" width="'+W+'" height="'+H+'"/>'+seams+points+
+    '<text class="dw-note" x="45" y="430">0°</text><text class="dw-note" x="260" y="430">AROUND VESSEL →</text><text class="dw-note" x="530" y="430">360°</text>'+
+    '<text class="dw-note" x="45" y="76">'+(a?risks.length+' FLAGGED SAMPLES IN SELECTED PRIMARY PART':'RUN RELEASE ANALYSIS TO POPULATE')+'</text>'+
+    '<text class="dw-small" x="18" y="470">SAMPLED SCREENING, NOT A GUARANTEE OF RELEASE.</text><text class="dw-small" x="18" y="490">'+(p&&p.kind==='aux'?'AUXILIARY RELEASE: CHECK PIECES / REMOVAL ORDER.':'PINK = ASSIGNED-PULL RISK. SEE 3D MODEL FOR HEATMAP.')+'</text>');
+}
+function updateDrawingBoard(){
+  if(!field||!$('#heroDrawing'))return;
+  const names={plan:['01','Mold / assembly sections'],check:['02','Release / sampled pulls'],decomp:['03','Pieces / selected geometry'],tool:['04','Fabricate / tooling preparation']},cfg=names[state.tab]||names.plan,p=selectedPart();
+  $('#drawingStep').textContent=cfg[0];$('#drawingTitle').textContent=cfg[1];$('#drawingSubtitle').textContent='Click blue dimensions · click sections to select';
+  const aux=partData.filter(p=>p.kind==='aux').length;
+  $('#drawingAssembly').textContent=state.pieceCount+'S + 1B'+(aux?' + '+aux+'A':'');
+  $('#drawingScale').textContent='FIT / mm';$('#projectHeaderName').textContent=projectSlug();$('#projectHeaderMeta').textContent='WORKING MOLD · '+$('#drawingAssembly').textContent;
+  $('#drawingSelected').textContent=p?p.name:'—';$('#drawingRoute').textContent=state.fabricationRoute==='direct'?'DIRECT PLASTER':'SILICONE TOOL';
+  $('#drawingContext').textContent=cfg[1];
+  let status='GEOMETRY LIVE',warn=false;
+  if(state.tab==='check'){status=state.analysis?state.analysis.risky+' FLAGGED / '+state.analysis.sampled+' SAMPLED':'ANALYSIS NOT RUN';warn=!state.analysis||state.analysis.risky>0;}
+  if(state.tab==='decomp'){status=state.auxCuts.some(c=>c.error)?'INVALID SPLIT — REVIEW':'VERIFY REMOVAL ORDER';warn=true;}
+  if(state.tab==='tool'){const unsupported=state.fabricationRoute==='direct'&&!directCastSupported(p);status=unsupported?'TRAY NOT SUPPORTED':'BENCH TEST REQUIRED';warn=true;}
+  $('#drawingValidity').textContent=status;$('#drawingValidity').classList.toggle('warn',warn);
+  $('#heroDrawing').innerHTML=state.tab==='check'?releaseSVG():assemblySectionSVG();
+  $('#detailTitleA').textContent='B · Plan / horizontal section';$('#detailDrawingA').innerHTML=partingPlanSVG();
+  $('#detailTitleB').textContent=state.tab==='tool'?'C · Process dimensions':state.selected==='base'||state.tab==='decomp'?'C · Registration profile':'C · Pouring detail';
+  $('#detailDrawingB').innerHTML=detailSVG();
+  refreshOrtho();
+}
+function syncWorkspaceView(){
+  const drawing=state.workspaceView!=='model';
+  $('#workspace').classList.toggle('drawing-view',drawing);
+  $('#drawingViewBtn').classList.toggle('on',drawing);$('#modelViewBtn').classList.toggle('on',!drawing);
+  $('#drawingViewBtn').setAttribute('aria-pressed',drawing);$('#modelViewBtn').setAttribute('aria-pressed',!drawing);
+  controls.enabled=!drawing;
+  if(!drawing){onResize();requestAnimationFrame(fitVisible);}else{updateDrawingBoard();requestAnimationFrame(sizeOrtho);}
+}
+function closeDimension(){const old=draft.editor;$('#dimensionEditor').hidden=true;draft.editor=null;if(old){const target=$('[data-edit="'+old.id+'"]');if(target)target.focus();}}
+function openDimension(target){
+  const id=target.dataset.edit,input=$('#'+id);if(!input)return;
+  draft.editor={id};const form=$('#dimensionEditor'),r=target.getBoundingClientRect();
+  $('#dimensionLabel').textContent=paramLabel(id);$('#dimensionUnit').textContent=paramUnit(id);
+  const value=$('#dimensionValue');for(const k of ['min','max','step'])value[k]=input[k];
+  value.value=input.value;$('#dimensionRange').textContent=input.min+'–'+input.max+' · step '+input.step;$('#dimensionError').textContent='';
+  form.hidden=false;form.style.left=clamp(r.left,8,window.innerWidth-252)+'px';form.style.top=clamp(r.bottom+8,8,window.innerHeight-224)+'px';value.focus();value.select();
+}
+function initDrawingTools(){
+  const bar=$('#workspaceToolbar');for(const sel of ['.view-modes','.view-tools','.workspace-switch'])bar.appendChild($(sel));
+  $('#drawingBoard').addEventListener('click',e=>{const d=e.target.closest('[data-edit]');if(d){openDimension(d);return;}const p=e.target.closest('[data-part]');if(p)selectPart(p.dataset.part);});
+  $('#drawingBoard').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('[data-edit],[data-part]');if(t){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+  $('#dimensionCancel').onclick=closeDimension;
+  $('#dimensionEditor').onsubmit=e=>{
+    e.preventDefault();if(!draft.editor)return;
+    const input=$('#'+draft.editor.id),value=$('#dimensionValue');
+    if(!value.value.trim()||!value.checkValidity()||!Number.isFinite(value.valueAsNumber)){value.reportValidity();return;}
+    const entered=value.valueAsNumber;input.value=entered;input.dispatchEvent(new Event('input',{bubbles:true}));
+    closeDimension();toast(paramLabel(input.id)+' → '+input.value+' '+paramUnit(input.id));
+  };
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draft.editor){e.preventDefault();closeDimension();}});
+  window.addEventListener('resize',()=>{if(draft.editor)closeDimension();sizeOrtho();});
+  $$('.ortho-nav [data-ortho]').forEach(b=>b.onclick=()=>setOrthoView(b.dataset.ortho));
+  $('#orthoCut').onclick=()=>{draft.cut=!draft.cut;$('#orthoCut').classList.toggle('on',draft.cut);$('#orthoCut').setAttribute('aria-pressed',draft.cut);refreshOrtho(true);};
+  const canvas=$('#orthoCanvas');
+  try{
+    draft.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});
+    draft.renderer.setClearColor(0xf3f0e7);draft.renderer.setPixelRatio(Math.min(devicePixelRatio,2));draft.renderer.localClippingEnabled=true;
+    draft.scene=new THREE.Scene();draft.camera=new THREE.OrthographicCamera(-100,100,100,-100,.1,5000);draft.camera.position.set(180,140,220);
+    draft.controls=new THREE.OrbitControls(draft.camera,canvas);draft.controls.enablePan=false;draft.controls.enableZoom=false;draft.controls.enableDamping=false;draft.controls.minPolarAngle=.01;draft.controls.maxPolarAngle=Math.PI-.01;
+    draft.controls.addEventListener('change',()=>{draft.renderer.render(draft.scene,draft.camera);});
+    draft.controls.addEventListener('start',()=>{$$('.ortho-nav [data-ortho]').forEach(b=>b.classList.remove('on'));});
+    canvas.addEventListener('keydown',e=>{const offset=draft.camera.position.clone().sub(draft.controls.target),sphere=new THREE.Spherical().setFromVector3(offset);if(e.key==='ArrowLeft')sphere.theta-=.1;else if(e.key==='ArrowRight')sphere.theta+=.1;else if(e.key==='ArrowUp')sphere.phi=clamp(sphere.phi-.1,.01,Math.PI-.01);else if(e.key==='ArrowDown')sphere.phi=clamp(sphere.phi+.1,.01,Math.PI-.01);else return;e.preventDefault();draft.camera.position.copy(draft.controls.target).add(new THREE.Vector3().setFromSpherical(sphere));draft.controls.update();});
+    new ResizeObserver(sizeOrtho).observe($('#orthoStage'));
+  }catch(e){$('#orthoEmpty').textContent='Orthographic preview unavailable';console.warn(e);}
+}
+function setOrthoView(view){
+  if(!draft.camera)return;const dirs={front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[1,.8,1.2]};
+  draft.camera.up.set(0,1,0);draft.camera.position.copy(draft.controls.target).add(new THREE.Vector3(...dirs[view]).normalize().multiplyScalar(700));draft.controls.update();
+  $$('.ortho-nav [data-ortho]').forEach(b=>b.classList.toggle('on',b.dataset.ortho===view));
+}
+function sizeOrtho(){
+  if(!draft.renderer||!draft.bounds)return;const r=$('#orthoStage').getBoundingClientRect();if(r.width<1||r.height<1)return;
+  draft.renderer.setSize(r.width,r.height,false);const aspect=r.width/r.height,rad=draft.bounds.radius*1.16;
+  draft.camera.left=-rad*Math.max(1,aspect);draft.camera.right=-draft.camera.left;draft.camera.top=rad*Math.max(1,1/aspect);draft.camera.bottom=-draft.camera.top;draft.camera.updateProjectionMatrix();draft.renderer.render(draft.scene,draft.camera);
+}
+function refreshOrtho(force=false){
+  if(!draft.scene)return;const p=selectedPart(),y=lerp(field.yMin,field.yMax,state.sectionY);
+  $('#orthoTitle').textContent='D · '+(p?p.name:'No valid part')+' / orthographic';
+  $('#orthoHint').textContent=draft.cut?'DRAG / ARROWS TO ROTATE · CUT B—B / Y '+y.toFixed(1)+' mm':'DRAG / ARROWS TO ROTATE · PARALLEL PROJECTION';
+  if(!force&&draft.geometry===(p&&p.geometry)&&draft.slice===y)return;
+  if(draft.group){draft.scene.remove(draft.group);draft.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}
+  draft.group=new THREE.Group();draft.scene.add(draft.group);draft.geometry=p&&p.geometry;draft.slice=y;
+  if(!p){$('#orthoEmpty').textContent='Select a valid mold piece';draft.renderer.render(draft.scene,draft.camera);return;}
+  $('#orthoEmpty').textContent='';
+  const geometry=p.geometry.clone(),planes=draft.cut?[new THREE.Plane(new THREE.Vector3(0,-1,0),y)]:[];
+  draft.group.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0xe6e3d8,side:THREE.DoubleSide,clippingPlanes:planes,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
+  draft.group.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry,23),new THREE.LineBasicMaterial({color:0x243756,clippingPlanes:planes})));
+  if(draft.cut){
+    const cut=meshSlice(p.geometry,new THREE.Vector3(0,1,0),-y);
+    const verts=cut.segments.flat();if(verts.length)draft.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(verts),new THREE.LineBasicMaterial({color:0x315cff,depthTest:false})));
+    // True cut caps and hatch lines, including holes, remain fixed to the object as it rotates.
+    const rings=cut.loops.map(loop=>loop.map(v=>new THREE.Vector2(v.x,v.z)));
+    const depths=rings.map((ring,i)=>rings.reduce((d,other,j)=>d+(i!==j&&pointInLoop(ring[0],other)?1:0),0));
+    const cap=new Builder();
+    rings.forEach((ring,i)=>{if(depths[i]%2)return;const holes=rings.filter((q,j)=>depths[j]===depths[i]+1&&pointInLoop(q[0],ring));const tri=triangulateRings([ring,...holes]);for(const f of tri.faces){const pts=f.map(k=>[tri.flat[k].x,y+.015,tri.flat[k].y]);cap.tri(...pts);}});
+    if(cap.p.length)draft.group.add(new THREE.Mesh(cap.finish(),new THREE.MeshBasicMaterial({color:0xf3f0e7,side:THREE.DoubleSide})));
+    if(verts.length){
+      const zmin=Math.min(...verts.map(v=>v.z)),zmax=Math.max(...verts.map(v=>v.z)),spacing=Math.max(1,(zmax-zmin)/24),hatch=[];
+      for(let z=zmin+spacing*.5;z<zmax;z+=spacing){
+        const xs=[];for(const [a,b] of cut.segments)if((a.z<=z&&b.z>z)||(b.z<=z&&a.z>z))xs.push(lerp(a.x,b.x,(z-a.z)/(b.z-a.z)));
+        xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2)hatch.push(new THREE.Vector3(xs[i],y+.03,z),new THREE.Vector3(xs[i+1],y+.03,z));
+      }
+      draft.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(hatch),new THREE.LineBasicMaterial({color:0x8e98a6})));
+    }
+  }
+  geometry.computeBoundingSphere();draft.bounds=geometry.boundingSphere.clone();
+  const dir=draft.camera.position.clone().sub(draft.controls.target).normalize();draft.controls.target.copy(draft.bounds.center);draft.camera.position.copy(draft.bounds.center).addScaledVector(dir,700);draft.controls.update();sizeOrtho();
+}
+function disposeGroup(g){while(g.children.length){const o=g.children.pop();if(o.geometry)o.geometry.dispose();if(o.material&&!Object.values(mats).includes(o.material))o.material.dispose();}}
+function withWire(mesh){const wire=new THREE.Mesh(mesh.geometry,mats.wire);wire.visible=state.viewWire;wire.renderOrder=4;wire.userData.isWire=true;mesh.add(wire);mesh.userData.wire=wire;return mesh;}
+function syncViewTools(){grid.visible=state.viewGrid;controls.autoRotate=state.viewRotate;controls.autoRotateSpeed=1.25;$('#viewShade').classList.toggle('on',state.viewContrast);$('#viewWire').classList.toggle('on',state.viewWire);$('#viewGrid').classList.toggle('on',state.viewGrid);$('#viewRotate').classList.toggle('on',state.viewRotate);for(const g of [vesselGroup,moldGroup,toolGroup])g.traverse(o=>{if(o.userData&&o.userData.wire)o.userData.wire.visible=state.viewWire;});}
+function fitVisible(){scene.updateMatrixWorld(true);const box=new THREE.Box3(),pt=new THREE.Vector3();let found=false;for(const root of [vesselGroup,moldGroup,toolGroup,analysisGroup]){if(!root.visible)continue;root.traverse(o=>{if(!o.visible||!o.isMesh||o.userData.isWire)return;const a=o.geometry&&o.geometry.attributes.position;if(!a)return;for(let i=0;i<a.count;i+=Math.max(1,Math.floor(a.count/2500))){pt.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);box.expandByPoint(pt);found=true;}});}if(!found)return;const center=new THREE.Vector3(),size=new THREE.Vector3();box.getCenter(center);box.getSize(size);const maxDim=Math.max(size.x,size.y,size.z,30),dir=camera.position.clone().sub(controls.target).normalize(),distance=maxDim/(2*Math.tan(camera.fov*Math.PI/360))*1.28;controls.target.copy(center);camera.position.copy(center).addScaledVector(dir,distance);camera.near=Math.max(.1,distance-maxDim*2);camera.far=distance+maxDim*4;camera.updateProjectionMatrix();controls.update();}
+function angleWrap(a){a%=TAU;return a<0?a+TAU:a}function angleDelta(a,b){let d=angleWrap(a-b);return d>Math.PI?d-TAU:d;}
+
+function defaultField(){
+  const yMin=0,yMax=112;
+  const radius=(theta,y)=>{const v=clamp((y-yMin)/(yMax-yMin),0,1),base=39+4.4*Math.sin(Math.PI*v)-1.5*Math.cos(TAU*v),foot=-3.2*Math.exp(-Math.pow((v-.035)/.035,2)),lip=1.8*Math.exp(-Math.pow((v-.96)/.06,2));const relief=1.45*Math.sin(5*theta+10.5*v)+.7*Math.sin(9*theta-17*v);return Math.max(8,base+foot+lip+relief);};
+  return{yMin,yMax,radius,maxR:48,minR:33,width:86,height:112,radialCompatible:true};
+}
+
+class Builder{
+  constructor(){this.p=[];}
+  tri(a,b,c){this.p.push(...a,...b,...c)}
+  quad(a,b,c,d,flip=false){if(flip){this.tri(a,c,b);this.tri(a,d,c)}else{this.tri(a,b,c);this.tri(a,c,d)}}
+  finish(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;}
+}
+const P=(r,t,y)=>[Math.sin(t)*r,y,Math.cos(t)*r];
+function orientOutward(g){const p=g.attributes.position.array,count=p.length/9,vertexIds=[],vertexMap=new Map(),edges=new Map(),adj=Array.from({length:count},()=>[]),key=(x,y,z)=>Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4),vid=(x,y,z)=>{const k=key(x,y,z);if(!vertexMap.has(k))vertexMap.set(k,vertexMap.size);return vertexMap.get(k);},edgeKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;for(let f=0;f<count;f++){const o=f*9,ids=[vid(p[o],p[o+1],p[o+2]),vid(p[o+3],p[o+4],p[o+5]),vid(p[o+6],p[o+7],p[o+8])];vertexIds.push(ids);for(let e=0;e<3;e++){const a=ids[e],b=ids[(e+1)%3],k=edgeKey(a,b);if(!edges.has(k))edges.set(k,[]);edges.get(k).push({f,a,b});}}for(const list of edges.values())if(list.length===2){const a=list[0],b=list[1],same=a.a===b.a&&a.b===b.b;adj[a.f].push([b.f,same]);adj[b.f].push([a.f,same]);}const flip=Array(count).fill(null);for(let root=0;root<count;root++)if(flip[root]===null){flip[root]=false;const q=[root];while(q.length){const f=q.pop();for(const [n,same] of adj[f]){const wanted=flip[f]!==same;if(flip[n]===null){flip[n]=wanted;q.push(n);}}}}const swapFace=f=>{const o=f*9;for(let k=0;k<3;k++){const q=p[o+3+k];p[o+3+k]=p[o+6+k];p[o+6+k]=q;}};for(let f=0;f<count;f++)if(flip[f])swapFace(f);let signed=0;for(let i=0;i<p.length;i+=9)signed+=p[i]*(p[i+4]*p[i+8]-p[i+5]*p[i+7])-p[i+1]*(p[i+3]*p[i+8]-p[i+5]*p[i+6])+p[i+2]*(p[i+3]*p[i+7]-p[i+4]*p[i+6]);if(signed<0)for(let f=0;f<count;f++)swapFace(f);g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;}
+
+function vesselOuterGeometry(){
+  const b=new Builder(),W=160,H=88;
+  for(let j=0;j<H;j++){const y0=lerp(field.yMin,field.yMax,j/H),y1=lerp(field.yMin,field.yMax,(j+1)/H);for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W;b.quad(P(field.radius(t0,y0),t0,y0),P(field.radius(t1,y0),t1,y0),P(field.radius(t1,y1),t1,y1),P(field.radius(t0,y1),t0,y1));}}
+  const y=field.yMin;for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W;b.tri([0,y,0],P(field.radius(t1,y),t1,y),P(field.radius(t0,y),t0,y));}
+  return b.finish();
+}
+function vesselDisplayGeometry(){
+  const b=new Builder(),W=160,H=88,wall=3.2,insideDepth=Math.min(25,field.height*.24);
+  for(let j=0;j<H;j++){const y0=lerp(field.yMin,field.yMax,j/H),y1=lerp(field.yMin,field.yMax,(j+1)/H);for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W;b.quad(P(field.radius(t0,y0),t0,y0),P(field.radius(t1,y0),t1,y0),P(field.radius(t1,y1),t1,y1),P(field.radius(t0,y1),t0,y1));}}
+  const yb=field.yMin;for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W;b.tri([0,yb,0],P(field.radius(t1,yb),t1,yb),P(field.radius(t0,yb),t0,yb));}
+  const yt=field.yMax,yi=yt-insideDepth;for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W,r0=Math.max(2,field.radius(t0,yt)-wall),r1=Math.max(2,field.radius(t1,yt)-wall);b.quad(P(field.radius(t0,yt),t0,yt),P(field.radius(t1,yt),t1,yt),P(r1,t1,yt),P(r0,t0,yt));b.quad(P(r0,t0,yt),P(r1,t1,yt),P(Math.max(2,field.radius(t1,yi)-wall),t1,yi),P(Math.max(2,field.radius(t0,yi)-wall),t0,yi),true);}
+  return b.finish();
+}
+
+function baseY(){return lerp(field.yMin,field.yMax,state.baseSplit)}
+function outerR(){return field.maxR+state.plaster}
+function lowerY(){return field.yMin-Math.max(18,state.plaster*.72)}
+function seamStart(){return state.seamDeg*Math.PI/180}
+function sectorOf(theta){const span=TAU/state.pieceCount;return Math.floor(angleWrap(theta-seamStart())/span)%state.pieceCount}
+function sectorCenter(i){return seamStart()+(i+.5)*TAU/state.pieceCount}
+function registrationToothCenters(){const span=TAU/state.pieceCount,count=clamp(Math.round(state.toothCount),1,5),margin=span*.16,out=[];for(let i=0;i<count;i++)out.push(count===1?span*.5:lerp(margin,span-margin,i/(count-1)));return out;}
+function baseRegister(theta,rf,female=false){const span=TAU/state.pieceCount,local=angleWrap(theta-seamStart())%span,rMid=lerp(field.maxR,outerR(),.56),centers=registrationToothCenters(),clear=female?state.keyClear:0,half=Math.min(span/(centers.length*3.25),state.keySize/Math.max(20,rMid)*.5)+clear/Math.max(20,rMid);let across=0;for(const center of centers)across=Math.max(across,smooth01(1-clamp(Math.abs(local-center)/Math.max(.001,half),0,1)));const lead=smooth01(clamp((rf-.04)/.16,0,1)),exit=state.toothExit==='through'?1:smooth01(clamp((1-rf)/.14,0,1));return(state.keyDepth+clear)*across*lead*exit;}
+function seamWarp(boundaryIndex,rf,yf,isStart){const sign=boundaryIndex%2?1:-1,sigR=.16,sigY=Math.max(.035,state.keySize/(field.height)*.55);let w=0;for(const yc of [.34,.69]){const q=Math.pow((rf-.56)/sigR,2)+Math.pow((yf-yc)/sigY,2);w+=Math.exp(-q*2.1);}w*=Math.pow(Math.sin(Math.PI*rf),2)*Math.pow(Math.sin(Math.PI*yf),2);const rMid=lerp(field.maxR,outerR(),.55),recess=(sign>0&&isStart)||(sign<0&&!isStart),depth=state.keyDepth+(recess?state.keyClear:0);return sign*depth/Math.max(20,rMid)*w;}
+function smooth01(t){t=clamp(t,0,1);return t*t*(3-2*t)}
+function rimMaxRadius(){let r=0;for(let i=0;i<96;i++)r=Math.max(r,field.radius(TAU*i/96,field.yMax));return r;}
+function maxPourFlare(){return Math.max(0,outerR()-state.chamfer-rimMaxRadius()-state.trimStep-4);}
+function constrainPouringSpare(){const max=maxPourFlare();if(state.pourFlare>max)state.pourFlare=Math.max(0,Math.floor(max*2)/2);state.trimBand=Math.min(state.trimBand,Math.max(.5,state.reservoir-1));}
+function mouthWall(){return outerR()-state.chamfer-rimMaxRadius()-state.trimStep-state.pourFlare;}
+function spareRadius(t,y){const rim=field.radius(angleWrap(t),field.yMax);if(y<=field.yMax)return field.radius(angleWrap(t),y);const h=y-field.yMax,shoulder=state.trimStep*smooth01(h/Math.max(.1,state.trimBand)),available=Math.max(.1,state.reservoir-state.trimBand),flare=state.pourFlare*smooth01((h-state.trimBand)/available);return rim+shoulder+flare;}
+function sideYRows(y0,y1){const rows=[],bodyN=48,spareN=Math.max(6,Math.ceil(state.reservoir/2));for(let j=0;j<=bodyN;j++)rows.push(lerp(y0,field.yMax,j/bodyN));const shoulderY=Math.min(y1,field.yMax+state.trimBand);if(shoulderY>field.yMax+1e-5)rows.push(shoulderY);for(let j=1;j<=spareN;j++)rows.push(lerp(shoulderY,y1,j/spareN));return rows.filter((y,i)=>!i||y-rows[i-1]>1e-5);}
+
+function buildSidePiece(i){
+  constrainPouringSpare();
+  const b=new Builder(),span=TAU/state.pieceCount,t0=seamStart()+i*span,t1=t0+span,y0=baseY(),y1=field.yMax+state.reservoir,NT=34,NR=14,R=outerR(),ys=sideYRows(y0,y1),NY=ys.length-1;
+  const rin=(t,y)=>spareRadius(t,y);
+  const rout=y=>R-state.chamfer*(1-clamp(Math.min(y-y0,y1-y)/Math.max(.001,state.chamfer),0,1));
+  for(let j=0;j<NY;j++){const ya=ys[j],yb=ys[j+1],ra=rout(ya),rb=rout(yb);for(let k=0;k<NT;k++){const a=lerp(t0,t1,k/NT),c=lerp(t0,t1,(k+1)/NT),way=j===0?y0+baseRegister(a,1,true):ya,wcy=j===0?y0+baseRegister(c,1,true):ya;b.quad(P(rin(a,ya),a,ya),P(rin(c,ya),c,ya),P(rin(c,yb),c,yb),P(rin(a,yb),a,yb),true);b.quad(P(ra,a,way),P(rb,a,yb),P(rb,c,yb),P(ra,c,wcy),true);}}
+  for(const [edge,bidx,flip,isStart] of [[t0,i,true,true],[t1,i+1,false,false]]){for(let j=0;j<NY;j++){const ya=ys[j],yb=ys[j+1],yfa=(ya-y0)/(y1-y0),yfb=(yb-y0)/(y1-y0),roa=rout(ya),rob=rout(yb);for(let k=0;k<NR;k++){const ra=k/NR,rb=(k+1)/NR,aa=edge+seamWarp(bidx,ra,yfa,isStart),ab=edge+seamWarp(bidx,rb,yfa,isStart),ba=edge+seamWarp(bidx,ra,yfb,isStart),bb=edge+seamWarp(bidx,rb,yfb,isStart);const A=P(lerp(rin(edge,ya),roa,ra),aa,ya),B=P(lerp(rin(edge,ya),roa,rb),ab,ya),C=P(lerp(rin(edge,yb),rob,rb),bb,yb),D=P(lerp(rin(edge,yb),rob,ra),ba,yb);b.quad(A,B,C,D,flip);}}}
+  const Rt=rout(y1),Rb=rout(y0);for(let k=0;k<NT;k++){const a=lerp(t0,t1,k/NT),c=lerp(t0,t1,(k+1)/NT);for(let r=0;r<NR;r++){const ra=r/NR,rb=(r+1)/NR,ria=rin(a,y1),ric=rin(c,y1);b.quad(P(lerp(ria,Rt,ra),a,y1),P(lerp(ria,Rt,rb),a,y1),P(lerp(ric,Rt,rb),c,y1),P(lerp(ric,Rt,ra),c,y1),true);const yAA=y0+baseRegister(a,ra,true),yAB=y0+baseRegister(a,rb,true),yCB=y0+baseRegister(c,rb,true),yCA=y0+baseRegister(c,ra,true);b.quad(P(lerp(rin(a,y0),Rb,ra),a,yAA),P(lerp(rin(c,y0),Rb,ra),c,yCA),P(lerp(rin(c,y0),Rb,rb),c,yCB),P(lerp(rin(a,y0),Rb,rb),a,yAB),true);}}
+  return b.finish();
+}
+
+function buildBasePlug(){
+  const b=new Builder(),W=144,NY=30,NR=22,R=outerR(),yt=baseY(),yb=field.yMin,yl=lowerY();
+  const rout=y=>R-state.chamfer*(1-clamp(Math.min(y-yl,yt-y)/Math.max(.001,state.chamfer),0,1));
+  for(let j=0;j<NY;j++){const ya=lerp(yb,yt,j/NY),yc=lerp(yb,yt,(j+1)/NY),oya=lerp(yl,yt,j/NY),oyc=lerp(yl,yt,(j+1)/NY),roa=rout(oya),roc=rout(oyc);for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W,top0=j===NY-1?yt+baseRegister(t0,1):oyc,top1=j===NY-1?yt+baseRegister(t1,1):oyc;b.quad(P(field.radius(t0,ya),t0,ya),P(field.radius(t0,yc),t0,yc),P(field.radius(t1,yc),t1,yc),P(field.radius(t1,ya),t1,ya),true);b.quad(P(roa,t0,oya),P(roa,t1,oya),P(roc,t1,top1),P(roc,t0,top0),true);}}
+  const Rt=rout(yt),Rl=rout(yl);for(let i=0;i<W;i++){const t0=TAU*i/W,t1=TAU*(i+1)/W;for(let r=0;r<NR;r++){const ra=r/NR,rb=(r+1)/NR,ri0=field.radius(t0,yt),ri1=field.radius(t1,yt),a=P(lerp(ri0,Rt,ra),t0,yt+baseRegister(t0,ra)),d=P(lerp(ri0,Rt,rb),t0,yt+baseRegister(t0,rb)),c=P(lerp(ri1,Rt,rb),t1,yt+baseRegister(t1,rb)),bb=P(lerp(ri1,Rt,ra),t1,yt+baseRegister(t1,ra));b.quad(a,d,c,bb);const r0=field.radius(t0,yb),r1=field.radius(t1,yb);if(r===0){b.tri([0,yb,0],P(r1*rb,t1,yb),P(r0*rb,t0,yb));b.tri([0,yl,0],P(Rl*rb,t0,yl),P(Rl*rb,t1,yl));}else{b.quad(P(r0*ra,t0,yb),P(r1*ra,t1,yb),P(r1*rb,t1,yb),P(r0*rb,t0,yb),true);b.quad(P(Rl*ra,t0,yl),P(Rl*rb,t0,yl),P(Rl*rb,t1,yl),P(Rl*ra,t1,yl),true);}}}
+  return b.finish();
+}
+
+function geometryVolume(g){const p=g.attributes.position.array;let v=0;for(let i=0;i<p.length;i+=9){const ax=p[i],ay=p[i+1],az=p[i+2],bx=p[i+3],by=p[i+4],bz=p[i+5],cx=p[i+6],cy=p[i+7],cz=p[i+8];v+=ax*(by*cz-bz*cy)-ay*(bx*cz-bz*cx)+az*(bx*cy-by*cx);}return Math.abs(v/6);}
+function snapPlanePoint(p,plane){p.addScaledVector(plane.normal,-plane.distanceToPoint(p));p.set(Math.round(p.x*1e5)/1e5,Math.round(p.y*1e5)/1e5,Math.round(p.z*1e5)/1e5);return p;}
+function clipPolygon(poly,plane,positive){const out=[],eps=1e-5;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=plane.distanceToPoint(a),db=plane.distanceToPoint(b),ina=positive?da>=-eps:da<=eps,inb=positive?db>=-eps:db<=eps;if(ina)out.push(Math.abs(da)<eps?snapPlanePoint(a.clone(),plane):a.clone());if(ina!==inb){const t=da/(da-db);out.push(snapPlanePoint(a.clone().lerp(b,t),plane));}}const clean=[];for(const p of out)if(!clean.length||p.distanceToSquared(clean[clean.length-1])>1e-12)clean.push(p);if(clean.length>2&&clean[0].distanceToSquared(clean[clean.length-1])<1e-12)clean.pop();return clean;}
+function addPolygon(builder,poly){if(poly.length<3)return;for(let i=1;i<poly.length-1;i++){const n=poly[i].clone().sub(poly[0]).cross(poly[i+1].clone().sub(poly[0]));if(n.lengthSq()>1e-12)builder.tri(poly[0].toArray(),poly[i].toArray(),poly[i+1].toArray());}}
+function loopKey(p){return Math.round(p.x*1e5)+','+Math.round(p.y*1e5)+','+Math.round(p.z*1e5)}
+function segmentLoops(segments){const nodes=new Map(),edges=new Set(),edgeKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;for(const [a,b] of segments){const ka=loopKey(a),kb=loopKey(b);if(ka===kb)continue;if(!nodes.has(ka))nodes.set(ka,{p:a.clone(),n:new Set()});if(!nodes.has(kb))nodes.set(kb,{p:b.clone(),n:new Set()});nodes.get(ka).n.add(kb);nodes.get(kb).n.add(ka);edges.add(edgeKey(ka,kb));}const loops=[];while(edges.size){const firstEdge=edges.values().next().value,[start,next0]=firstEdge.split('|');let prev=start,curr=next0,keys=[start];edges.delete(firstEdge);let guard=0;while(curr!==start&&guard++<nodes.size+5){keys.push(curr);const choices=[...nodes.get(curr).n].filter(k=>k!==prev&&edges.has(edgeKey(curr,k)));if(!choices.length){const close=[...nodes.get(curr).n].find(k=>k===start&&edges.has(edgeKey(curr,k)));if(close){edges.delete(edgeKey(curr,close));curr=close;}else break;}else{const nx=choices[0];edges.delete(edgeKey(curr,nx));prev=curr;curr=nx;}}if(curr===start&&keys.length>=3)loops.push(keys.map(k=>nodes.get(k).p));}return loops;}
+function pointInLoop(p,loop){let inside=false;for(let i=0,j=loop.length-1;i<loop.length;j=i++){const a=loop[i],b=loop[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;}
+function simplifiedRing(poly){const keep=[];for(let i=0;i<poly.length;i++){const a=poly[(i-1+poly.length)%poly.length],b=poly[i],c=poly[(i+1)%poly.length],ac=c.clone().sub(a),dist=Math.abs(ac.x*(b.y-a.y)-ac.y*(b.x-a.x))/Math.max(1e-9,ac.length());if(dist>2e-3)keep.push(i);}return keep;}
+function triangulateRings(rings){const offsets=[],flat=[],keeps=[],simple=[],map=[];let off=0,simpleOff=0;for(const ring of rings){offsets.push(off);flat.push(...ring);const keep=simplifiedRing(ring);keeps.push(keep);simple.push(keep.map(i=>ring[i]));map.push(keep.map(i=>off+i));off+=ring.length;simpleOff+=keep.length;}if(!simple[0]||simple[0].length<3)return{faces:[],flat};let faces=THREE.ShapeUtils.triangulateShape(simple[0],simple.slice(1)).map(f=>{let cursor=0;return f.map(idx=>{for(let r=0;r<map.length;r++){if(idx<cursor+map[r].length)return map[r][idx-cursor];cursor+=map[r].length;}return 0;});});for(let r=0;r<rings.length;r++){const n=rings[r].length,keep=keeps[r],base=offsets[r];for(let k=0;k<keep.length;k++){const ia=base+keep[k],ib=base+keep[(k+1)%keep.length],chain=[ia];for(let i=(keep[k]+1)%n;i!==keep[(k+1)%keep.length];i=(i+1)%n)chain.push(base+i);chain.push(ib);if(chain.length===2)continue;const fi=faces.findIndex(f=>f.includes(ia)&&f.includes(ib));if(fi<0)continue;const old=faces.splice(fi,1)[0],apex=old.find(i=>i!==ia&&i!==ib);for(let i=0;i<chain.length-1;i++)faces.push([chain[i],chain[i+1],apex]);}}return{faces,flat};}
+function triangulateBoundary(poly){return triangulateRings([poly]).faces;}
+function capLoops(posB,negB,segments,plane){const loops3=segmentLoops(segments);if(!loops3.length)return 0;const n=plane.normal.clone().normalize(),ref=Math.abs(n.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0),u=new THREE.Vector3().crossVectors(ref,n).normalize(),v=new THREE.Vector3().crossVectors(n,u).normalize(),loops2=loops3.map(loop=>loop.map(p=>new THREE.Vector2(p.dot(u),p.dot(v)))),depths=loops2.map((loop,i)=>loops2.reduce((d,other,j)=>d+(i!==j&&pointInLoop(loop[0],other)?1:0),0));let caps=0;const addTri=(builder,A,B,C,target)=>{const nn=B.clone().sub(A).cross(C.clone().sub(A));if(nn.lengthSq()<1e-12)return false;if(nn.dot(target)<0)builder.tri(A.toArray(),C.toArray(),B.toArray());else builder.tri(A.toArray(),B.toArray(),C.toArray());return true;};for(let i=0;i<loops3.length;i++){if(depths[i]%2)continue;const child=[];for(let j=0;j<loops3.length;j++)if(depths[j]===depths[i]+1&&pointInLoop(loops2[j][0],loops2[i]))child.push(j);const ids=[i,...child],rings2=ids.map(k=>loops2[k]),rings3=ids.map(k=>loops3[k]),tri=triangulateRings(rings2),flat3=rings3.flat();for(const f of tri.faces){if(addTri(posB,flat3[f[0]],flat3[f[1]],flat3[f[2]],n.clone().negate())){addTri(negB,flat3[f[0]],flat3[f[1]],flat3[f[2]],n);caps++;}}}return caps;}
+function splitGeometryByPlane(geometry,plane){const g=geometry.index?geometry.toNonIndexed():geometry,p=g.attributes.position.array,posB=new Builder(),negB=new Builder(),segments=[],eps=1e-5;for(let i=0;i<p.length;i+=9){const tri=[new THREE.Vector3(p[i],p[i+1],p[i+2]),new THREE.Vector3(p[i+3],p[i+4],p[i+5]),new THREE.Vector3(p[i+6],p[i+7],p[i+8])],pp=clipPolygon(tri,plane,true),np=clipPolygon(tri,plane,false);addPolygon(posB,pp);addPolygon(negB,np);for(let e=0;e<pp.length;e++){const a=pp[e],b=pp[(e+1)%pp.length];if(Math.abs(plane.distanceToPoint(a))<eps&&Math.abs(plane.distanceToPoint(b))<eps&&a.distanceToSquared(b)>eps*eps)segments.push([a,b]);}}const caps=capLoops(posB,negB,segments,plane),positive=posB.finish(),negative=negB.finish();return{positive,negative,caps};}
+function geometryIssues(g){const p=g.attributes.position.array,edges=new Map(),key=(x,y,z)=>Math.round(x*1e3)+','+Math.round(y*1e3)+','+Math.round(z*1e3),edge=(a,b)=>{const x=key(...a),y=key(...b),k=x<y?x+'|'+y:y+'|'+x;edges.set(k,(edges.get(k)||0)+1)};let deg=0;for(let i=0;i<p.length;i+=9){const A=[p[i],p[i+1],p[i+2]],B=[p[i+3],p[i+4],p[i+5]],C=[p[i+6],p[i+7],p[i+8]],n=new THREE.Vector3(...B).sub(new THREE.Vector3(...A)).cross(new THREE.Vector3(...C).sub(new THREE.Vector3(...A)));if(n.lengthSq()<1e-10){deg++;continue;}edge(A,B);edge(B,C);edge(C,A);}let open=0,non=0;for(const n of edges.values()){if(n===1)open++;else if(n>2)non++;}return{open,non,deg,ok:!open&&!non&&!deg};}
+function usablePlaneSplit(geometry,normal,planePoint){const n=normal.clone().normalize();for(const nudge of [0,.025,-.025,.06,-.06,.12,-.12,.22,-.22,.4,-.4,.75,-.75]){const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(n,planePoint.clone().addScaledVector(n,nudge)),split=splitGeometryByPlane(geometry,plane),vp=geometryVolume(split.positive),vn=geometryVolume(split.negative),ip=geometryIssues(split.positive),inn=geometryIssues(split.negative);if(split.caps&&vp>=250&&vn>=250&&ip.ok&&inn.ok)return Object.assign(split,{vp,vn,nudge,planeNormal:n});split.positive.dispose();split.negative.dispose();}return null;}
+function rebuildSource(){disposeGroup(vesselGroup);analysisGeometry&&analysisGeometry.dispose();analysisGeometry=vesselOuterGeometry();const display=sourceGeometry?sourceGeometry.clone():vesselDisplayGeometry();display.computeVertexNormals();const m=withWire(new THREE.Mesh(display,mats.clay));m.name='ceramic';vesselGroup.add(m);controls.target.set(0,field.yMax*.5,0);camera.near=.1;camera.far=2000;camera.updateProjectionMatrix();}
+function dirFromAngles(az,el){const a=az*Math.PI/180,e=el*Math.PI/180,c=Math.cos(e);return new THREE.Vector3(Math.sin(a)*c,Math.sin(e),Math.cos(a)*c).normalize();}
+function anglesFromDir(v){const d=v.clone().normalize();return{az:Math.round(angleWrap(Math.atan2(d.x,d.z))*180/Math.PI)%360,el:Math.round(Math.asin(clamp(d.y,-1,1))*180/Math.PI)};}
+function nextAuxId(){let n=1;while(state.auxCuts.some(c=>c.id==='aux-'+n))n++;return'aux-'+n;}
+function baseDescriptors(){const out=[];for(let i=0;i<state.pieceCount;i++){const g=buildSidePiece(i),pull=new THREE.Vector3(Math.sin(sectorCenter(i)),0,Math.cos(sectorCenter(i)));out.push({id:'side-'+i,name:'Side '+String.fromCharCode(65+i),code:'radial '+Math.round(angleWrap(sectorCenter(i))*180/Math.PI)+'°',kind:'side',geometry:g,pull});}out.push({id:'base',name:'Base plug',code:'pull downward',kind:'base',geometry:buildBasePlug(),pull:new THREE.Vector3(0,-1,0)});return out;}
+function rebuildMold(){
+  disposeGroup(moldGroup);disposeGroup(toolGroup);const descriptors=baseDescriptors();
+  for(const cut of state.auxCuts){cut.error='';const parent=descriptors.find(p=>p.id===cut.parentId);if(!parent){cut.error='Parent piece is no longer available';continue;}const pull=new THREE.Vector3().fromArray(cut.dir).normalize(),surface=new THREE.Vector3().fromArray(cut.point),depths=cut.autoGenerated?[cut.depth,cut.depth*.8,cut.depth*1.2,8,14]:[cut.depth];let split=null,usedDepth=cut.depth;for(const depth of [...new Set(depths.map(d=>Math.round(clamp(d,4,45)*10)/10))]){const planePoint=surface.clone().addScaledVector(pull,-depth);split=usablePlaneSplit(parent.geometry,pull,planePoint);if(split){usedDepth=depth;break;}}if(!split){cut.error='No watertight split at this plane';continue;}cut.depth=usedDepth;cut.nudge=split.nudge;parent.geometry.dispose();parent.geometry=split.negative;descriptors.push({id:cut.id,name:'Auxiliary '+cut.id.split('-')[1],code:directionName(pull)+' · '+usedDepth.toFixed(1)+' mm',kind:'aux',parentId:cut.parentId,geometry:split.positive,pull});}
+  partData=descriptors.map(p=>{const mesh=withWire(new THREE.Mesh(p.geometry,p.kind==='aux'?mats.selected:(state.viewContrast?mats.plasterContrast:mats.plaster)));mesh.userData.partId=p.id;mesh.userData.pull=p.pull;moldGroup.add(mesh);return Object.assign(p,{mesh,volume:geometryVolume(p.geometry)});});
+  if(!partData.some(p=>p.id===state.selected)&&!state.auxCuts.some(c=>c.id===state.selected))state.selected=partData[0].id;renderPartList();renderDecomposition();buildTooling();applyViewMode();updateReadouts();saveLocal();
+}
+function renderPartList(){const host=$('#partList');host.innerHTML='';let sideLetter=0;for(const p of partData){const b=document.createElement('button'),cut=state.auxCuts.find(c=>c.id===p.id);b.className='part'+(p.id===state.selected?' on':'')+(cut&&cut.error?' warn':'');const icon=p.kind==='base'?'↓':p.kind==='aux'?'↗':String.fromCharCode(65+sideLetter++);b.innerHTML='<span class="part-icon">'+icon+'</span><span><div class="part-name">'+p.name+(p.kind==='aux'?'<i class="aux-badge">AUX</i>':'')+'</div><div class="part-code">'+p.code+'</div></span><span class="part-dot"></span>';b.onclick=()=>selectPart(p.id);host.appendChild(b);}for(const c of state.auxCuts.filter(c=>c.error&&!partData.some(p=>p.id===c.id))){const b=document.createElement('button');b.className='part warn'+(c.id===state.selected?' on':'');b.innerHTML='<span class="part-icon">!</span><span><div class="part-name">Auxiliary '+c.id.split('-')[1]+'<i class="aux-badge">EDIT</i></div><div class="part-code">'+c.error+'</div></span><span class="part-dot"></span>';b.onclick=()=>selectPart(c.id);host.appendChild(b);}}
+function selectPart(id){state.selected=id;renderPartList();renderAuxControls();buildTooling();applyViewMode();updateToolMetrics();updateDrawingBoard();}
+function selectedPart(){return partData.find(p=>p.id===state.selected)||null;}
+function explodeParts(){const dist=state.explode*(field.maxR+state.plaster)*1.25;for(const p of partData){const active=state.mode==='explode';p.mesh.position.copy(p.pull).multiplyScalar(active?dist:0);}}
+function applyViewMode(){
+  $$('.mode').forEach(b=>b.classList.toggle('on',b.dataset.mode===state.mode));$('#axisLegend').classList.toggle('on',state.mode==='undercut');
+  vesselGroup.visible=!['part','tooling'].includes(state.mode);moldGroup.visible=!['undercut','tooling'].includes(state.mode);toolGroup.visible=state.mode==='tooling';analysisGroup.visible=state.mode==='undercut';
+  for(const p of partData){p.mesh.visible=state.mode!=='part'||p.id===state.selected;p.mesh.material=p.id===state.selected?mats.selected:(state.viewContrast?mats.plasterContrast:mats.plaster);}
+  explodeParts();if(state.mode==='undercut')showHeatmap();if(state.mode==='tooling')buildTooling();syncViewTools();
+  clippingPlane.constant=state.section?lerp(field.yMin-12,field.yMax+state.reservoir,state.sectionY):10000;
+}
+
+function heatGeometry(){const g=analysisGeometry.clone().toNonIndexed(),pos=g.attributes.position,nrm=g.attributes.normal;const c=[];for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),t=Math.atan2(x,z);let pull;if(y<=baseY()+.5)pull=new THREE.Vector3(0,-1,0);else{const pc=sectorCenter(sectorOf(t));pull=new THREE.Vector3(Math.sin(pc),0,Math.cos(pc));}const score=nrm.getX(i)*pull.x+nrm.getY(i)*pull.y+nrm.getZ(i)*pull.z;if(score<0)c.push(1,.22,.42);else if(score<.14)c.push(1,.54,.21);else c.push(.67,1,.12);}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));return g;}
+function showHeatmap(){disposeGroup(analysisGroup);const hg=heatGeometry(),hm=new THREE.Mesh(hg,mats.heat);analysisGroup.add(hm);if(state.analysis&&state.analysis.points.length){const pg=new THREE.BufferGeometry().setFromPoints(state.analysis.points);analysisGroup.add(new THREE.Points(pg,mats.risk));}}
+function pullForPoint(p){if(p.y<=baseY()+.5)return new THREE.Vector3(0,-1,0);const t=Math.atan2(p.x,p.z),pc=sectorCenter(sectorOf(t));return new THREE.Vector3(Math.sin(pc),0,Math.cos(pc));}
+function candidateDirections(){const out=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)if(x||y||z)out.push(new THREE.Vector3(x,y,z).normalize());return out;}
+function directionName(v){const vs=Math.abs(v.y)>.72?(v.y>0?'UP':'DOWN'):Math.abs(v.x)>.72?(v.x>0?'RIGHT':'LEFT'):Math.abs(v.z)>.72?(v.z>0?'FRONT':'BACK'):(v.y>.25?'DIAGONAL UP':v.y<-.25?'DIAGONAL DOWN':'DIAGONAL OUT');return vs;}
+function parentForPoint(p){return p.y<=baseY()+.5?'base':'side-'+sectorOf(Math.atan2(p.x,p.z));}
+function analyze(){
+  const btn2=$('#analyzePanelBtn');btn2.textContent='Scanning…';setTimeout(()=>{
+    const g=analysisGeometry.toNonIndexed(),a=g.attributes.position.array,tri=a.length/9,maxSamples=650,step=Math.max(1,Math.floor(tri/maxSamples)),probe=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));probe.updateMatrixWorld(true);const ray=new THREE.Raycaster(),dirs=candidateDirections(),counts={},points=[],risks=[];let sampled=0,risky=0,clear=0;
+    for(let ti=0;ti<tri;ti+=step){const o=ti*9,A=new THREE.Vector3(a[o],a[o+1],a[o+2]),B=new THREE.Vector3(a[o+3],a[o+4],a[o+5]),C=new THREE.Vector3(a[o+6],a[o+7],a[o+8]),cent=A.clone().add(B).add(C).multiplyScalar(1/3),normal=B.clone().sub(A).cross(C.clone().sub(A)).normalize(),pull=pullForPoint(cent);sampled++;ray.set(cent.clone().addScaledVector(pull,.8),pull);ray.far=field.maxR*4;const occ=ray.intersectObject(probe,false).some(h=>h.distance>.9);const bad=normal.dot(pull)<.035||occ;if(!bad){clear++;continue;}risky++;if(points.length<220)points.push(cent);let chosen=null,best=-Infinity;for(const d of dirs){const score=normal.dot(d);if(score<.08)continue;ray.set(cent.clone().addScaledVector(d,.8),d);ray.far=field.maxR*4;const blocked=ray.intersectObject(probe,false).some(h=>h.distance>.9);if(!blocked&&score>best){chosen=d;best=score;}}const name=chosen?directionName(chosen):'NO LINEAR PULL';counts[name]=(counts[name]||0)+1;
+      risks.push({point:cent.toArray(),normal:normal.toArray(),dir:chosen?chosen.toArray():null,score:chosen?best:0,name,parentId:parentForPoint(cent)});
+    }
+    probe.geometry=null;probe.material.dispose();state.analysis={sampled,risky,clear,points,counts,risks};state.dismissedProposals=[];btn2.textContent='Run undercut analysis';renderAnalysisUI();renderDecomposition();state.mode='undercut';setTab('check');applyViewMode();saveLocal();toast(risky?'Analysis complete · '+risky+' risks sampled':'Analysis complete · clear');
+  },30);
+}
+function renderAnalysisUI(){const a=state.analysis;if(!a){$('#releasePct').textContent='—';$('#riskCount').textContent='—';$('#checkMessage').className='warning-box';$('#checkMessage').textContent='Run Analyze to screen draft and line-of-pull occlusion. This is a fabrication diagnostic, not a guarantee of release.';$('#directionList').innerHTML='<div class="direction"><span>—</span><div class="bar"><i style="width:0"></i></div><b>WAIT</b></div>';$('#analysisReadout').innerHTML='ANALYSIS <b>NOT RUN</b><br>PROFILE <b>'+((state.auxCuts.length?'MULTI-AXIS':'RADIAL'))+'</b>';disposeGroup(proposalGroup);updateDrawingBoard();return;}const pct=Math.round(100*a.clear/Math.max(1,a.sampled));$('#releasePct').textContent=pct+'%';$('#riskCount').textContent=a.risky;const msg=$('#checkMessage');msg.className=pct>94?'ok-box':'warning-box';msg.textContent=pct>94?'The sampled surface is largely compatible with the assigned pulls. Inspect orange and pink margins before fabrication.':'Trapped or marginal samples remain. Alternative release axes below indicate where an auxiliary piece or seam change may help.';$('#analysisReadout').innerHTML='ASSIGNED PULL <b>'+pct+'% CLEAR</b><br>SAMPLED RISKS <b>'+a.risky+'</b>';const list=$('#directionList');list.innerHTML='';const arr=Object.entries(a.counts).sort((x,y)=>y[1]-x[1]).slice(0,5),max=Math.max(1,...arr.map(x=>x[1]));if(!arr.length)list.innerHTML='<div class="direction"><span>✓</span><div class="bar"><i style="width:100%"></i></div><b>CLEAR</b></div>';for(const [name,n] of arr){const d=document.createElement('div');d.className='direction';d.innerHTML='<span>↗</span><div><div>'+name+'</div><div class="bar"><i style="width:'+Math.round(n/max*100)+'%"></i></div></div><b>'+n+'</b>';list.appendChild(d);}showHeatmap();updateDrawingBoard();}
+
+const clusterColors=[0x315cff,0xc7ff12,0xff8a36,0xff557d,0x29b9a7,0x9b6cff];
+function clusterRisks(){if(!state.analysis||!state.analysis.risks)return[];const risks=state.analysis.risks.filter(r=>r.dir),used=new Uint8Array(risks.length),near=clamp(Math.min(field.width,field.height)*.17,10,24),clusters=[];for(let seed=0;seed<risks.length;seed++){if(used[seed])continue;used[seed]=1;const queue=[seed],members=[];while(queue.length){const i=queue.pop(),a=risks[i],ap=new THREE.Vector3().fromArray(a.point),ad=new THREE.Vector3().fromArray(a.dir);members.push(a);for(let j=0;j<risks.length;j++){if(used[j]||risks[j].parentId!==a.parentId)continue;const b=risks[j],bp=new THREE.Vector3().fromArray(b.point),bd=new THREE.Vector3().fromArray(b.dir);if(ap.distanceTo(bp)<=near&&ad.dot(bd)>.52){used[j]=1;queue.push(j);}}}const point=new THREE.Vector3(),dir=new THREE.Vector3(),normal=new THREE.Vector3();let score=0;for(const r of members){point.add(new THREE.Vector3().fromArray(r.point));dir.add(new THREE.Vector3().fromArray(r.dir));normal.add(new THREE.Vector3().fromArray(r.normal||[0,1,0]));score+=r.score||0;}point.multiplyScalar(1/members.length);dir.normalize();normal.normalize();let spread=0;for(const r of members)spread=Math.max(spread,point.distanceTo(new THREE.Vector3().fromArray(r.point)));const confidence=clamp(score/members.length*.72+Math.min(.28,members.length/40),0,1),parentId=members[0].parentId,name=directionName(dir),key=parentId+'|'+Math.round(point.x/3)+'|'+Math.round(point.y/3)+'|'+Math.round(point.z/3)+'|'+name,depth=clamp(6+spread*.7,6,30);clusters.push({key,parentId,name,count:members.length,point,dir,normal,spread,confidence,depth,priority:members.length*(.45+confidence)});}return clusters.sort((a,b)=>b.priority-a.priority).map((q,i)=>Object.assign(q,{color:clusterColors[i%clusterColors.length]}));}
+function analysisProposals(includeDismissed=false){const dismissed=new Set(state.dismissedProposals||[]);return clusterRisks().filter(q=>includeDismissed||!dismissed.has(q.key));}
+function addAuxCut(parentId,point,dir,depth=state.manualDepth,meta={}){const id=nextAuxId();state.auxCuts.push(Object.assign({id,parentId,point:point.toArray(),dir:dir.clone().normalize().toArray(),depth,label:'Planar auxiliary'},meta));state.selected=id;rebuildMold();setTab('decomp');state.mode='explode';applyViewMode();toast('Auxiliary mold piece created');}
+function removeAuxCut(id){state.auxCuts=state.auxCuts.filter(c=>c.id!==id);state.selected=id&&partData.find(p=>p.id===id)?.parentId||'side-0';rebuildMold();toast('Auxiliary piece removed');}
+function parentLabel(id){return id==='base'?'Base plug':'Side '+String.fromCharCode(65+(+id.split('-')[1]||0));}
+function renderProposalMarkers(arr){disposeGroup(proposalGroup);for(const [i,q] of arr.entries()){const color=q.color||clusterColors[i%clusterColors.length],mat=new THREE.MeshBasicMaterial({color,wireframe:true,depthTest:false,transparent:true,opacity:.95}),sphere=new THREE.Mesh(new THREE.SphereGeometry(2.2+Math.min(2,q.count*.08),10,7),mat);sphere.position.copy(q.point).addScaledVector(q.normal,1.5);proposalGroup.add(sphere);const end=q.point.clone().addScaledVector(q.dir,10),geo=new THREE.BufferGeometry().setFromPoints([q.point.clone().addScaledVector(q.normal,1.5),end]),line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,depthTest:false,transparent:true,opacity:.9}));proposalGroup.add(line);}proposalGroup.visible=state.tab==='decomp'&&arr.length>0;}
+function renderClusterSummary(arr){const box=$('#clusterSummary');if(!state.analysis){box.className='warning-box';box.textContent='Run the release analysis before generating a piece plan.';$('#autoSegmentBtn').disabled=true;return;}$('#autoSegmentBtn').disabled=!arr.length;const parents=new Set(arr.map(q=>q.parentId)).size,coverage=arr.reduce((s,q)=>s+q.count,0),pct=Math.round(100*coverage/Math.max(1,state.analysis.risky));box.className=arr.length?'ok-box':'warning-box';box.textContent=arr.length?arr.length+' spatial region'+(arr.length===1?'':'s')+' across '+parents+' primary piece'+(parents===1?'':'s')+' · '+pct+'% of sampled risks have a candidate linear pull.':'No linearly releasable auxiliary regions were found. Adjust the primary seams or use a manual plane.';}
+function renderProposals(){const host=$('#proposalList'),arr=analysisProposals();renderClusterSummary(arr);renderProposalMarkers(arr);if(!state.analysis){host.innerHTML='<div class="warning-box">Complete Step 02 to generate spatial region proposals.</div>';return;}if(!arr.length){host.innerHTML='<div class="ok-box">No active region proposals. Restore the analysis or add a manual parting plane.</div>';return;}host.innerHTML='';for(const q of arr){const used=state.auxCuts.some(c=>c.proposalKey===q.key),confidence=q.confidence>.72?'high':q.confidence>.46?'medium':'low',d=document.createElement('div');d.className='proposal'+(used?' used':'');d.innerHTML='<div><strong><i class="cluster-dot" style="background:#'+q.color.toString(16).padStart(6,'0')+'"></i>'+parentLabel(q.parentId)+' · '+q.name+'</strong><small>'+q.count+' samples · '+q.spread.toFixed(1)+' mm span · '+confidence+' confidence</small></div><div class="proposal-actions"><button '+(used?'disabled':'')+'>'+(used?'Added':'Add')+'</button><button class="quiet">×</button></div>';const buttons=d.querySelectorAll('button');buttons[0].onclick=()=>addAuxCut(q.parentId,q.point,q.dir,q.depth,{proposalKey:q.key,autoGenerated:false});buttons[1].onclick=()=>{state.dismissedProposals=[...(state.dismissedProposals||[]),q.key];renderDecomposition();saveLocal();};host.appendChild(d);}}
+function chooseAutoProposals(arr){const limit=state.autoPieceLimit;if(state.autoStrategy==='minimum'){const seen=new Set(),out=[];for(const q of arr)if(!seen.has(q.parentId)){seen.add(q.parentId);out.push(q);}return out.slice(0,limit);}if(state.autoStrategy==='balanced'){const counts={},out=[];for(const q of arr){if((counts[q.parentId]||0)>=2||q.count<2)continue;counts[q.parentId]=(counts[q.parentId]||0)+1;out.push(q);if(out.length>=limit)break;}return out;}return arr.slice(0,limit);}
+function autoSegment(){const arr=analysisProposals();if(!state.analysis){setTab('check');toast('Run release analysis first');return;}const chosen=chooseAutoProposals(arr);if(!chosen.length){toast('No active regions to segment');return;}state.auxCuts=state.auxCuts.filter(c=>!c.autoGenerated);for(const q of chosen){const id=nextAuxId();state.auxCuts.push({id,parentId:q.parentId,point:q.point.toArray(),dir:q.dir.toArray(),depth:q.depth,label:'Auto region',proposalKey:q.key,autoGenerated:true,confidence:q.confidence});}state.selected=state.auxCuts[state.auxCuts.length-1].id;rebuildMold();state.mode='explode';applyViewMode();const failed=state.auxCuts.filter(c=>c.autoGenerated&&c.error).length,ok=chosen.length-failed;toast(ok+' validated auxiliary piece'+(ok===1?'':'s')+(failed?' · '+failed+' need adjustment':''));}
+function renderManualParents(){const s=$('#manualParent'),old=s.value;s.innerHTML='';for(let i=0;i<state.pieceCount;i++){const o=document.createElement('option');o.value='side-'+i;o.textContent='Side '+String.fromCharCode(65+i);s.appendChild(o);}const o=document.createElement('option');o.value='base';o.textContent='Base plug';s.appendChild(o);if([...s.options].some(o=>o.value===old))s.value=old;$('#addManualCut').disabled=!s.options.length;}
+function selectedAux(){return state.auxCuts.find(c=>c.id===state.selected);}
+function renderAuxControls(){const c=selectedAux(),empty=$('#auxEmpty'),box=$('#auxControls'),err=$('#auxError');empty.style.display=c?'none':'block';box.style.display=c?'block':'none';if(!c)return;err.style.display=c.error?'block':'none';err.textContent=c.error?c.error+'. Adjust the pull or cut depth; exports remain limited to validated solids.':'';const a=anglesFromDir(new THREE.Vector3().fromArray(c.dir));$('#auxAz').value=a.az;$('#auxAzOut').textContent=a.az+'°';$('#auxEl').value=a.el;$('#auxElOut').textContent=a.el+'°';$('#auxDepth').value=c.depth;$('#auxDepthOut').textContent=Math.round(c.depth)+' mm';}
+function sampledPullCollision(part){const others=partData.filter(p=>p.id!==part.id&&p.id!==part.parentId),ray=new THREE.Raycaster(),pos=part.geometry.attributes.position,step=Math.max(1,Math.floor(pos.count/55)),far=(field.maxR+state.plaster)*1.4;for(let i=0;i<pos.count;i+=step){const origin=new THREE.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i)).addScaledVector(part.pull,1.2);ray.set(origin,part.pull);ray.far=far;if(ray.intersectObjects(others.map(p=>p.mesh),false).some(h=>h.distance>1.5))return true;}return false;}
+function renderSequence(){const list=$('#decompSteps'),status=$('#sequenceStatus'),aux=partData.filter(p=>p.kind==='aux'),failed=state.auxCuts.filter(c=>c.error);list.innerHTML='';const blocked=aux.filter(sampledPullCollision),byParent=new Map();for(const p of aux){if(!byParent.has(p.parentId))byParent.set(p.parentId,[]);byParent.get(p.parentId).push(p);}const steps=[];for(const [parent,parts] of byParent)steps.push('Remove '+parts.map(p=>p.name).join(', ')+' before '+parentLabel(parent)+'.');steps.push(state.toothExit==='through'?'Slide the radial side pieces outward along the open base rails.':'Lift the side pieces clear of the captured teeth, then pull outward.','Lift the clay casting from the base registration.','Remove the base plug downward.');for(const txt of steps){const d=document.createElement('div');d.className='step';d.textContent=txt;list.appendChild(d);}const inward=state.auxCuts.some(c=>{const p=new THREE.Vector3().fromArray(c.point),d=new THREE.Vector3().fromArray(c.dir),rad=new THREE.Vector3(p.x,0,p.z).normalize();return c.parentId==='base'?d.y>-.15:d.dot(rad)<.15;});if(failed.length){status.className='warning-box sequence-warn';status.textContent=failed.length+' proposed plane'+(failed.length>1?'s':'')+' could not produce two validated solids. Select the warning piece and adjust its pull or depth.';}else if(blocked.length||inward){status.className='warning-box sequence-warn';status.textContent=(blocked.length?blocked.length+' sampled pull path'+(blocked.length>1?'s appear':' appears')+' obstructed. ':'')+(inward?'At least one pull also points across the vessel. ':'')+'Review before fabrication.';}else{status.className='ok-box sequence-ok';status.textContent=aux.length?'Dependency graph is acyclic and sampled auxiliary pull paths are clear. Verify the sequence on a test mold.':'No auxiliary dependencies yet. '+(state.toothExit==='through'?'The side wedges have a direct radial slide.':'Captured registration requires a short vertical lift before the radial pull.');}}
+function renderDecomposition(){renderProposals();renderManualParents();renderAuxControls();renderSequence();}
+
+function directBasis(center){return{n:new THREE.Vector3(Math.sin(center),0,Math.cos(center)),s:new THREE.Vector3(Math.cos(center),0,-Math.sin(center))};}
+function directNS(center,nv,sv,y){const basis=directBasis(center);return basis.n.multiplyScalar(nv).addScaledVector(basis.s,sv).setY(y);}
+function directCavityPoint(i,t,w,y,depth,clear=0){const center=sectorCenter(i),q=.58,r0=spareRadius(t,y)+clear,R=Math.max(r0+1,outerR()-clear),source=new THREE.Vector3(...P(r0,t,y)),collar=new THREE.Vector3(...P(R,t,y)),back=directNS(center,depth,R*Math.sin(angleDelta(t,center)),y);return w<=q?source.lerp(collar,w/q):collar.lerp(back,(w-q)/(1-q));}
+function directTrayCross(i,y){const span=TAU/state.pieceCount,t0=seamStart()+i*span,t1=t0+span,center=sectorCenter(i),N=42,K=14,wall=state.trayWall,depth=outerR()+state.trayLip,pts=[],basis=directBasis(center),offset=(p,amount)=>p.clone().addScaledVector(basis.s,amount),path=(t,k)=>directCavityPoint(i,t,k/K,y,depth),put=p=>{pts.push(p);return pts.length-1;},inner=[],rightIn=[],rightOut=[],liner=[],leftOut=[],leftIn=[];
+  for(let n=0;n<=N;n++)inner[n]=put(directCavityPoint(i,lerp(t0,t1,n/N),0,y,depth));
+  rightIn[0]=inner[N];for(let k=1;k<=K;k++)rightIn[k]=put(path(t1,k));
+  for(let k=K;k>=0;k--)rightOut[k]=put(offset(path(t1,k),wall));
+  for(let n=0;n<=N;n++)liner[n]=put(new THREE.Vector3(...P(Math.max(2,spareRadius(lerp(t1,t0,n/N),y)-wall),lerp(t1,t0,n/N),y)));
+  for(let k=0;k<=K;k++)leftOut[k]=put(offset(path(t0,k),-wall));
+  leftIn[0]=inner[0];for(let k=K;k>=1;k--)leftIn[k]=put(path(t0,k));
+  pts.capFaces=[];
+  for(let n=0;n<N;n++)pts.capFaces.push([inner[n],inner[n+1],liner[N-n-1],liner[N-n]]);
+  for(let k=0;k<K;k++){pts.capFaces.push([rightIn[k],rightIn[k+1],rightOut[k+1],rightOut[k]]);pts.capFaces.push([leftIn[k],leftOut[k],leftOut[k+1],leftIn[k+1]]);}
+  pts.capFaces.push([inner[N],rightOut[0],liner[0]],[inner[0],liner[N],leftOut[0]]);
+  return pts;
+}
+function sweepClosedRows(rows){const b=new Builder(),n=rows[0].length;for(let j=0;j<rows.length-1;j++)for(let k=0;k<n;k++){const q=(k+1)%n;b.quad(rows[j][k].toArray(),rows[j][q].toArray(),rows[j+1][q].toArray(),rows[j+1][k].toArray());}const lo=rows[0],hi=rows[rows.length-1],faces=lo.capFaces||[];for(const f of faces){if(f.length===3){b.tri(lo[f[0]].toArray(),lo[f[2]].toArray(),lo[f[1]].toArray());b.tri(hi[f[0]].toArray(),hi[f[1]].toArray(),hi[f[2]].toArray());}else{b.quad(lo[f[0]].toArray(),lo[f[3]].toArray(),lo[f[2]].toArray(),lo[f[1]].toArray());b.quad(hi[f[0]].toArray(),hi[f[1]].toArray(),hi[f[2]].toArray(),hi[f[3]].toArray());}}return b.finish();}
+function buildDirectTrayBody(i){const y0=baseY(),y1=field.yMax+state.reservoir,NY=56,rows=[];for(let j=0;j<=NY;j++)rows.push(directTrayCross(i,lerp(y0,y1,j/NY)));return sweepClosedRows(rows);}
+function buildDirectTrayPanel(i,which){const span=TAU/state.pieceCount,clear=state.trayClear,midR=Math.max(20,field.maxR+state.plaster*.55),start=seamStart()+i*span,end=start+span,y=which==='bottom'?baseY():field.yMax+state.reservoir,sign=which==='bottom'?-1:1,NT=38,NR=18,b=new Builder();
+  const point=(u,rf,face)=>{const c=face===0?clear:clear-state.traySeat,dc=c/midR,t=lerp(start+dc,end-dc,u),depth=outerR()+state.trayLip-c,p=directCavityPoint(i,t,rf,y,depth,c),register=which==='bottom'&&face===0?baseRegister(t,rf,true):0;p.y=face===0?y+register:y+sign*state.trayPanel;return p.toArray();};
+  for(let a=0;a<NT;a++)for(let r=0;r<NR;r++){const u0=a/NT,u1=(a+1)/NT,r0=r/NR,r1=(r+1)/NR;b.quad(point(u0,r0,0),point(u1,r0,0),point(u1,r1,0),point(u0,r1,0),which==='bottom');b.quad(point(u0,r0,1),point(u0,r1,1),point(u1,r1,1),point(u1,r0,1),which==='bottom');}
+  for(const [a,flip] of [[0,false],[NT,true]]){const u=a/NT;for(let r=0;r<NR;r++){const r0=r/NR,r1=(r+1)/NR;b.quad(point(u,r0,0),point(u,r1,0),point(u,r1,1),point(u,r0,1),flip^(which==='bottom'));}}
+  for(const [r,flip] of [[0,true],[NR,false]]){const rf=r/NR;for(let a=0;a<NT;a++){const ua=a/NT,ub=(a+1)/NT;b.quad(point(ua,rf,0),point(ua,rf,1),point(ub,rf,1),point(ub,rf,0),flip^(which==='bottom'));}}
+  return orientOutward(b.finish());
+}
+function openShellGeometry(geometry,isOpen,thickness){const source=geometry.index?geometry.toNonIndexed():geometry,p=source.attributes.position.array,verts=[],norms=[],faces=[],index=new Map(),key=v=>Math.round(v.x*1e4)+','+Math.round(v.y*1e4)+','+Math.round(v.z*1e4),get=v=>{const k=key(v);if(index.has(k))return index.get(k);const i=verts.length;index.set(k,i);verts.push(v.clone());norms.push(new THREE.Vector3());return i;};for(let i=0;i<p.length;i+=9){const A=new THREE.Vector3(p[i],p[i+1],p[i+2]),B=new THREE.Vector3(p[i+3],p[i+4],p[i+5]),C=new THREE.Vector3(p[i+6],p[i+7],p[i+8]);if(isOpen(A,B,C))continue;const a=get(A),b=get(B),c=get(C),n=B.clone().sub(A).cross(C.clone().sub(A));if(n.lengthSq()<1e-12)continue;n.normalize();norms[a].add(n);norms[b].add(n);norms[c].add(n);faces.push([a,b,c]);}const outer=verts.map((v,i)=>v.clone().addScaledVector(norms[i].normalize(),thickness)),edges=new Map(),edgeKey=(a,b)=>a<b?a+'|'+b:b+'|'+a;for(const f of faces)for(let e=0;e<3;e++){const a=f[e],b=f[(e+1)%3],k=edgeKey(a,b),q=edges.get(k);if(q)q.count++;else edges.set(k,{a,b,count:1});}const b=new Builder();for(const f of faces){const [a,c,d]=f;b.tri(verts[a].toArray(),verts[d].toArray(),verts[c].toArray());b.tri(outer[a].toArray(),outer[c].toArray(),outer[d].toArray());}for(const e of edges.values())if(e.count===1)b.quad(verts[e.a].toArray(),verts[e.b].toArray(),outer[e.b].toArray(),outer[e.a].toArray());if(source!==geometry)source.dispose();return b.finish();}
+function directCastSupported(p){return!!p&&(p.kind==='base'||(p.kind==='side'&&state.pieceCount>=3));}
+function directCastSet(i){const body=buildDirectTrayBody(i),bottom=buildDirectTrayPanel(i,'bottom'),top=buildDirectTrayPanel(i,'top'),pull=new THREE.Vector3(Math.sin(sectorCenter(i)),0,Math.cos(sectorCenter(i))).normalize(),q=new THREE.Quaternion().setFromUnitVectors(pull,new THREE.Vector3(0,1,0)),rot=new THREE.Matrix4().makeRotationFromQuaternion(q);for(const g of [body,bottom,top])g.applyMatrix4(rot);body.computeBoundingBox();const c=new THREE.Vector3();body.boundingBox.getCenter(c);const shift=new THREE.Vector3(-c.x,-body.boundingBox.min.y,-c.z),move=new THREE.Matrix4().makeTranslation(shift.x,shift.y,shift.z);for(const g of [body,bottom,top]){g.applyMatrix4(move);g.computeVertexNormals();g.computeBoundingBox();}const panelAxis=new THREE.Vector3(0,1,0).applyQuaternion(q).normalize();return{body,bottom,top,panelAxis,volume:geometryVolume(body)+geometryVolume(bottom)+geometryVolume(top)};}
+function directBaseSet(){const plug=buildBasePlug(),eps=1e-3,shell=openShellGeometry(plug,(A,B,C)=>A.y<=lowerY()+eps&&B.y<=lowerY()+eps&&C.y<=lowerY()+eps,state.trayWall);plug.dispose();const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(0,1,0)),rot=new THREE.Matrix4().makeRotationFromQuaternion(q);shell.applyMatrix4(rot);shell.computeBoundingBox();const c=new THREE.Vector3();shell.boundingBox.getCenter(c);shell.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x,-shell.boundingBox.min.y,-c.z));shell.computeVertexNormals();shell.computeBoundingBox();return{body:shell,volume:geometryVolume(shell),kind:'base'};}
+function disposeDirectSet(set){if(!set)return;for(const key of ['body','bottom','top'])if(set[key])set[key].dispose();}
+function renderDirectStatus(){const p=selectedPart(),supported=directCastSupported(p),box=$('#directStatus');box.className=(supported?'ok-box':'warning-box')+' direct-status';box.innerHTML=supported?(p.kind==='base'?'<strong>BASE TRAY READY</strong><span>A one-piece sacrificial shell forms the toothed base plug with its flat pour face upward.</span>':'<strong>RADIAL WEDGE READY</strong><span>Compact tray body and two self-seating removable end panels are generated in casting orientation.</span>'):'<strong>NOT IN THIS BUILD</strong><span>'+(p&&p.kind==='aux'?'Auxiliary trays need the queued arbitrary-boundary shell pass.':state.pieceCount<3?'Two-piece radial molds create a 180° tray boundary. Use at least three side pieces for the direct-plaster route.':'Select a radial side wedge or the base plug.')+'</span>';$('#exportTraySelected').disabled=!supported;}
+function buildDirectCastPreview(){const p=selectedPart();renderDirectStatus();if(!directCastSupported(p)){$('#trayVolume').textContent='—';$('#trayParts').textContent='—';return;}const set=p.kind==='base'?directBaseSet():directCastSet(+p.id.split('-')[1]),body=withWire(new THREE.Mesh(set.body,mats.tray));toolGroup.add(body);if(set.bottom&&set.top){const bottom=withWire(new THREE.Mesh(set.bottom,mats.panel)),top=withWire(new THREE.Mesh(set.top,mats.panel)),gap=6;bottom.position.addScaledVector(set.panelAxis,-gap);top.position.addScaledVector(set.panelAxis,gap);toolGroup.add(bottom,top);}$('#trayVolume').textContent=fmtVol(set.volume);$('#trayParts').textContent=p.kind==='base'?'1':'3';syncViewTools();}
+function buildTooling(){disposeGroup(toolGroup);const p=selectedPart();if(!p)return;if(state.fabricationRoute==='direct'){buildDirectCastPreview();toolGroup.visible=state.mode==='tooling';updateToolMetrics();return;}const master=withWire(new THREE.Mesh(p.geometry.clone(),mats.selected));toolGroup.add(master);p.geometry.computeBoundingBox();const bb=p.geometry.boundingBox,sz=new THREE.Vector3(),ct=new THREE.Vector3();bb.getSize(sz);bb.getCenter(ct);const w=state.silicone,pm=state.pourMargin,dims=new THREE.Vector3(sz.x+2*w,sz.y+2*w+pm,sz.z+2*w);const box=new THREE.Mesh(new THREE.BoxGeometry(dims.x,dims.y,dims.z),mats.silicone);box.position.copy(ct);box.position.y+=pm*.5;toolGroup.add(box);if(state.jacket){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry),mats.jacket);edges.position.copy(box.position);toolGroup.add(edges);}toolGroup.visible=state.mode==='tooling';syncViewTools();updateToolMetrics();}
+function toolingNumbers(){const p=selectedPart();if(!p)return{pv:0,sv:0};p.geometry.computeBoundingBox();const s=new THREE.Vector3();p.geometry.boundingBox.getSize(s);const box=(s.x+2*state.silicone)*(s.y+2*state.silicone+state.pourMargin)*(s.z+2*state.silicone);return{pv:p.volume,sv:Math.max(0,box-p.volume)};}
+function fmtVol(mm3){const cc=mm3/1000;return cc>999?(cc/1000).toFixed(2)+' L':Math.round(cc)+' cc'}
+function updateToolMetrics(){const n=toolingNumbers();$('#masterVolume').textContent=fmtVol(n.pv);$('#masterMass').textContent=Math.round(n.pv/1000*1.57)+' g';$('#siliconeVolume').textContent=fmtVol(n.sv);$('#siliconeMass').textContent=Math.round(n.sv/1000*state.density)+' g';updateFabMetrics();}
+function fabricationNumbers(){const volume=partData.reduce((s,p)=>s+p.volume,0),slurryMass=volume/1000*1.57,ratio=state.waterRatio/100,plasterMass=slurryMass/(1+ratio),waterMass=slurryMass-plasterMass,scale=1/Math.max(.01,1-state.clayShrink);return{volume,slurryMass,plasterMass,waterMass,scale};}
+function updateFabMetrics(){if(!partData.length)return;const n=fabricationNumbers();$('#totalPlaster').textContent=Math.round(n.slurryMass)+' g';$('#firedScale').textContent=(n.scale*100).toFixed(1)+'%';}
+function buildSheetText(){
+  const n=fabricationNumbers(),direct=state.fabricationRoute==='direct',registration=state.toothExit==='through'?'through rails / radial slide':'captured teeth / lift then slide',lines=['COMPUTATIONAL POTTERY / MOLD LAB','FABRICATION BUILD SHEET','',`Source: ${state.sourceName}`,`Generated: ${new Date().toISOString()}`,`Fabrication route: ${direct?'DIRECT PLASTER / SACRIFICIAL PRINT':'SILICONE NEGATIVE'}`,'',`Assembly: ${partData.filter(p=>p.kind==='side').length} radial sides + ${partData.filter(p=>p.kind==='aux').length} auxiliary + base plug`,`Minimum plaster surround: ${state.plaster} mm`,`Pouring spare height: ${state.reservoir} mm`,`Funnel flare: ${state.pourFlare.toFixed(1)} mm`,`Trim shoulder: ${state.trimStep.toFixed(1)} mm over ${state.trimBand.toFixed(1)} mm`,`Minimum mouth wall: ${mouthWall().toFixed(1)} mm`,`Base registration: ${state.toothCount} teeth per wedge · ${state.keySize} mm wide × ${state.keyDepth} mm deep · ${registration}`,`Fit allowance: ${state.keyClear.toFixed(2)} mm`,'','PARTS'];
+  for(const p of partData){const d=p.pull;lines.push(`- ${p.name} [${p.id}] · ${fmtVol(p.volume)} · pull (${d.x.toFixed(3)}, ${d.y.toFixed(3)}, ${d.z.toFixed(3)})`);}
+  lines.push('','REMOVAL ORDER');let step=1;for(const p of partData.filter(p=>p.kind==='aux'))lines.push(`${step++}. Remove ${p.name} along its assigned pull.`);lines.push(`${step++}. Release the external band or collar.`,state.toothExit==='through'?`${step++}. Slide radial side pieces outward along the open base rails.`:`${step++}. Lift the side pieces clear of the captured teeth, then move them outward.`,`${step++}. Lift the clay casting.`,`${step++}. Remove base plug downward.`,'','PLASTER ESTIMATE',`Profile: ${state.materialProfile}`,`Working mold volume: ${fmtVol(n.volume)}`,`Estimated wet slurry: ${Math.round(n.slurryMass)} g`,`Water / plaster ratio: ${state.waterRatio}:100`,`Dry plaster estimate: ${Math.round(n.plasterMass)} g`,`Water estimate: ${Math.round(n.waterMass)} g`,'','SCALE',`Clay shrinkage assumption: ${(state.clayShrink*100).toFixed(1)}%`,`Compensation scale: ${(n.scale*100).toFixed(2)}%`,'','TOOLING');
+  if(direct)lines.push(`Sacrificial wall: ${state.trayWall.toFixed(1)} mm`,`End panels: ${state.trayPanel.toFixed(1)} mm`,`Panel clearance: ${state.trayClear.toFixed(2)} mm`,`Self-centering panel flare: ${state.traySeat.toFixed(1)} mm`,`Pour lip: ${state.trayLip} mm`,'Supported now: compact radial wedge trays, seated removable panels, and base-plug tray','Queued: fitted support cradles and auxiliary-piece trays');else lines.push(`Silicone surround: ${state.silicone} mm`,`Pour-face margin: ${state.pourMargin} mm`,`Print process: ${state.printMode.toUpperCase()}`);
+  lines.push('','CHECKS','[ ] Confirm the trim shoulder height on a test casting.','[ ] Confirm release directions on the physical master.',direct?'[ ] Seal, leak-test, level, and externally support every sacrificial tray before pouring.':'[ ] Seal and test the printed master before silicone.','[ ] Bench-test registration allowance with the coupon.','[ ] Verify actual plaster ratio and density against the manufacturer data sheet.','[ ] Treat volume and removal-order results as planning estimates, not structural certification.');return lines.join('\n');
+}
+function exportBuildSheet(){download(new Blob([buildSheetText()],{type:'text/plain'}),(state.sourceName+'-fabrication-build-sheet.txt').replace(/[^a-z0-9_.-]+/gi,'-').toLowerCase());toast('Fabrication build sheet exported');}
+function buildFitCoupon(){const b=new Builder(),NY=24,NZ=14,y0=0,y1=28,z0=-8,z1=8,clear=state.keyClear,depth=state.keyDepth,profile=(y,z)=>depth*Math.exp(-Math.pow((y-14)/4.8,2))*Math.pow(Math.cos(Math.PI*z/16),2);const half=(isMale,off)=>{const outer=isMale?-14:14,inner=(y,z)=>profile(y,z)+(isMale?0:clear),point=(x,y,z)=>[x+off,y,z];for(let iy=0;iy<NY;iy++){const ya=lerp(y0,y1,iy/NY),yb=lerp(y0,y1,(iy+1)/NY);for(let iz=0;iz<NZ;iz++){const za=lerp(z0,z1,iz/NZ),zb=lerp(z0,z1,(iz+1)/NZ),A=point(inner(ya,za),ya,za),B=point(inner(ya,zb),ya,zb),C=point(inner(yb,zb),yb,zb),D=point(inner(yb,za),yb,za),OA=point(outer,ya,za),OB=point(outer,ya,zb),OC=point(outer,yb,zb),OD=point(outer,yb,za);b.quad(A,B,C,D,isMale);b.quad(OA,OD,OC,OB,isMale);}}for(const [y,flip] of [[y0,!isMale],[y1,isMale]])for(let iz=0;iz<NZ;iz++){const za=lerp(z0,z1,iz/NZ),zb=lerp(z0,z1,(iz+1)/NZ);b.quad(point(outer,y,za),point(outer,y,zb),point(inner(y,zb),y,zb),point(inner(y,za),y,za),flip);}for(const [z,flip] of [[z0,isMale],[z1,!isMale]])for(let iy=0;iy<NY;iy++){const ya=lerp(y0,y1,iy/NY),yb=lerp(y0,y1,(iy+1)/NY);b.quad(point(outer,ya,z),point(inner(ya,z),ya,z),point(inner(yb,z),yb,z),point(outer,yb,z),flip);}};half(true,-24);half(false,24);return b.finish();}
+function exportFitCoupon(){const g=buildFitCoupon(),name='registration-fit-coupon-'+state.keyClear.toFixed(2)+'mm';download(new Blob([stlText(g,name)],{type:'model/stl'}),name+'.stl');g.dispose();toast('Fit coupon STL exported');}
+
+function parseSTL(buf){
+  const u8=new Uint8Array(buf),txt=new TextDecoder().decode(u8.slice(0,Math.min(u8.length,512))).trimStart(),ascii=txt.startsWith('solid')&&txt.includes('facet');const verts=[];
+  if(ascii){const s=new TextDecoder().decode(u8),re=/vertex\s+([-+\deE.]+)\s+([-+\deE.]+)\s+([-+\deE.]+)/g;let m;while((m=re.exec(s)))verts.push(+m[1],+m[2],+m[3]);}
+  else{const dv=new DataView(buf),n=dv.getUint32(80,true);let o=84;for(let i=0;i<n;i++,o+=50)for(let v=0;v<3;v++){const q=o+12+v*12;verts.push(dv.getFloat32(q,true),dv.getFloat32(q+4,true),dv.getFloat32(q+8,true));}}
+  if(verts.length<9)throw Error('No triangles found');const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.computeVertexNormals();return g;
+}
+function deriveField(g){
+  g.computeBoundingBox();const bb=g.boundingBox,cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2,y0=bb.min.y,y1=bb.max.y,W=180,H=96,a=new Float32Array(W*H);a.fill(NaN);const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i)-cx,z=p.getZ(i)-cz,y=p.getY(i)-y0,r=Math.hypot(x,z),t=angleWrap(Math.atan2(x,z)),ix=Math.min(W-1,Math.floor(t/TAU*W)),iy=Math.min(H-1,Math.max(0,Math.floor(y/Math.max(.001,y1-y0)*(H-1)))),k=iy*W+ix;if(!Number.isFinite(a[k])||r>a[k])a[k]=r;p.setXYZ(i,x,y,z);}p.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
+  let global=0,count=0;for(const v of a)if(Number.isFinite(v)){global+=v;count++;}global/=Math.max(1,count);
+  for(let y=0;y<H;y++){let sum=0,n=0;for(let x=0;x<W;x++){const v=a[y*W+x];if(Number.isFinite(v)){sum+=v;n++;}}const row=n?sum/n:global;for(let x=0;x<W;x++)if(!Number.isFinite(a[y*W+x])){let found=NaN;for(let d=1;d<W/2;d++){const l=a[y*W+(x-d+W)%W],r=a[y*W+(x+d)%W];if(Number.isFinite(l)){found=l;break}if(Number.isFinite(r)){found=r;break}}a[y*W+x]=Number.isFinite(found)?found:row;}}
+  for(let pass=0;pass<2;pass++){const b=a.slice();for(let y=1;y<H-1;y++)for(let x=0;x<W;x++)b[y*W+x]=(a[y*W+x]*4+a[y*W+(x-1+W)%W]+a[y*W+(x+1)%W]+a[(y-1)*W+x]+a[(y+1)*W+x])/8;a.set(b);}
+  let maxR=0,minR=1e9;for(const v of a){maxR=Math.max(maxR,v);minR=Math.min(minR,v)}const radius=(t,y)=>{const fx=angleWrap(t)/TAU*W,x0=Math.floor(fx)%W,x1=(x0+1)%W,tx=fx-Math.floor(fx),fy=clamp(y/(y1-y0)*(H-1),0,H-1),yy=Math.floor(fy),y2=Math.min(H-1,yy+1),ty=fy-yy;return lerp(lerp(a[yy*W+x0],a[yy*W+x1],tx),lerp(a[y2*W+x0],a[y2*W+x1],tx),ty)};
+  return{yMin:0,yMax:y1-y0,height:y1-y0,width:maxR*2,maxR,minR,radius,radialCompatible:true,grid:a,W,H};
+}
+function loadSTL(file){const rd=new FileReader();rd.onload=()=>{try{const g=parseSTL(rd.result);sourceGeometry&&sourceGeometry.dispose();sourceGeometry=g;field=deriveField(g);state.sourceName=file.name.replace(/\.stl$/i,'');state.analysis=null;state.auxCuts=[];state.dismissedProposals=[];state.selected='side-0';initGeometry();toast('STL loaded · radial field sampled');}catch(e){console.error(e);toast('Could not read STL');}};rd.readAsArrayBuffer(file);}
+function initGeometry(){rebuildSource();rebuildMold();$('#sourceName').textContent=state.sourceName;$('#sourceMeta').textContent=Math.round(field.height)+' × '+Math.round(field.width)+' mm · radial-compatible';renderAnalysisUI();onResize();}
+
+function stlText(g,name){const p=g.attributes.position.array;let s='solid '+name+'\n';for(let i=0;i<p.length;i+=9){const A=new THREE.Vector3(p[i],p[i+1],p[i+2]),B=new THREE.Vector3(p[i+3],p[i+4],p[i+5]),C=new THREE.Vector3(p[i+6],p[i+7],p[i+8]),n=B.clone().sub(A).cross(C.clone().sub(A)).normalize();s+='facet normal '+n.x+' '+n.y+' '+n.z+'\n outer loop\n';for(const v of [A,B,C])s+='  vertex '+v.x+' '+v.y+' '+v.z+'\n';s+=' endloop\nendfacet\n';}return s+'endsolid '+name+'\n';}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1200);}
+function exportPart(p){if(!p)return;const name=(state.sourceName+'-'+p.id+'-master').replace(/[^a-z0-9_-]+/gi,'-').toLowerCase();download(new Blob([stlText(p.geometry,name)],{type:'model/stl'}),name+'.stl');toast('Master STL exported · '+p.name);}
+function exportAll(){partData.forEach((p,i)=>setTimeout(()=>exportPart(p),i*240));}
+function exportDirectTray(i,delay=0){const set=directCastSet(i),prefix=(state.sourceName+'-side-'+String.fromCharCode(65+i)+'-direct-cast').replace(/[^a-z0-9_-]+/gi,'-').toLowerCase(),items=[[set.body,prefix+'-tray-body'],[set.bottom,prefix+'-base-panel'],[set.top,prefix+'-rim-panel']];items.forEach(([g,name],n)=>setTimeout(()=>download(new Blob([stlText(g,name)],{type:'model/stl'}),name+'.stl'),delay+n*180));setTimeout(()=>disposeDirectSet(set),delay+900);}
+function exportDirectBase(delay=0){const set=directBaseSet(),name=(state.sourceName+'-base-plug-direct-cast-tray').replace(/[^a-z0-9_-]+/gi,'-').toLowerCase();setTimeout(()=>download(new Blob([stlText(set.body,name)],{type:'model/stl'}),name+'.stl'),delay);setTimeout(()=>disposeDirectSet(set),delay+700);}
+function exportSelectedDirectTray(){const p=selectedPart();if(!directCastSupported(p)){renderDirectStatus();toast('Select a radial side wedge or the base plug');return;}if(p.kind==='base')exportDirectBase();else exportDirectTray(+p.id.split('-')[1]);toast(p.kind==='base'?'Base direct-cast tray exported':'Direct-cast wedge tray set exported');}
+function exportAllDirectTrays(){if(state.pieceCount<3){toast('Use at least three side pieces for a full direct set');return;}for(let i=0;i<state.pieceCount;i++)exportDirectTray(i,i*620);exportDirectBase(state.pieceCount*620);toast(state.pieceCount+' wedge trays + base tray exported');}
+function exportFabrication(){state.fabricationRoute==='direct'?exportAllDirectTrays():exportAll();}
+function projectData(){return{_type:'computational-pottery-mold-lab',_version:8,sourceName:state.sourceName,settings:{workspaceView:state.workspaceView,pieceCount:state.pieceCount,seamDeg:state.seamDeg,baseSplit:state.baseSplit,plaster:state.plaster,reservoir:state.reservoir,pourFlare:state.pourFlare,trimStep:state.trimStep,trimBand:state.trimBand,chamfer:state.chamfer,toothCount:state.toothCount,toothExit:state.toothExit,keySize:state.keySize,keyDepth:state.keyDepth,keyClear:state.keyClear,fabricationRoute:state.fabricationRoute,trayWall:state.trayWall,trayPanel:state.trayPanel,trayClear:state.trayClear,traySeat:state.traySeat,trayLip:state.trayLip,silicone:state.silicone,pourMargin:state.pourMargin,density:state.density,jacket:state.jacket,printMode:state.printMode,viewContrast:state.viewContrast,viewWire:state.viewWire,viewGrid:state.viewGrid,viewRotate:state.viewRotate,auxCuts:state.auxCuts,autoStrategy:state.autoStrategy,autoPieceLimit:state.autoPieceLimit,dismissedProposals:state.dismissedProposals,manualAz:state.manualAz,manualHeight:state.manualHeight,manualPullAz:state.manualPullAz,manualPullEl:state.manualPullEl,manualDepth:state.manualDepth,materialProfile:state.materialProfile,waterRatio:state.waterRatio,clayShrink:state.clayShrink},sourceGrid:field&&field.grid?{W:field.W,H:field.H,height:field.height,data:Array.from(field.grid)}:null};}
+function savePlan(){download(new Blob([JSON.stringify(projectData())],{type:'application/json'}),(state.sourceName+'-mold-plan.json').replace(/\s+/g,'-').toLowerCase());toast('Mold plan saved');}
+function loadPlan(file){const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(d._type!=='computational-pottery-mold-lab')throw 0;Object.assign(state,d.settings||{});state.auxCuts=Array.isArray(state.auxCuts)?state.auxCuts.filter(c=>c&&c.id&&c.parentId&&Array.isArray(c.point)&&Array.isArray(c.dir)):[];state.dismissedProposals=Array.isArray(state.dismissedProposals)?state.dismissedProposals:[];state.sourceName=d.sourceName||'Loaded Mold Plan';if(d.sourceGrid){const q=d.sourceGrid,a=Float32Array.from(q.data),W=q.W,H=q.H,maxR=Math.max(...a),minR=Math.min(...a),radius=(t,y)=>{const fx=angleWrap(t)/TAU*W,x0=Math.floor(fx)%W,x1=(x0+1)%W,tx=fx-Math.floor(fx),fy=clamp(y/q.height*(H-1),0,H-1),y0=Math.floor(fy),y1=Math.min(H-1,y0+1),ty=fy-y0;return lerp(lerp(a[y0*W+x0],a[y0*W+x1],tx),lerp(a[y1*W+x0],a[y1*W+x1],tx),ty)};field={yMin:0,yMax:q.height,height:q.height,width:maxR*2,maxR,minR,radius,grid:a,W,H,radialCompatible:true};sourceGeometry=null;}else field=defaultField();syncControls();state.analysis=null;initGeometry();toast('Mold plan loaded');}catch(e){toast('Invalid mold plan');}};rd.readAsText(file);}
+function saveLocal(){try{localStorage.setItem('cpl-mold-lab-v01',JSON.stringify({settings:projectData().settings,mode:state.mode,tab:state.tab,selected:state.selected}))}catch(_){}}
+function restoreLocal(){try{const d=JSON.parse(localStorage.getItem('cpl-mold-lab-v01'));if(d&&d.settings){Object.assign(state,d.settings);state.mode=d.mode||state.mode;state.tab=d.tab||state.tab;state.selected=d.selected||state.selected;}}catch(_){}}
+
+const sliders={pieceCount:{cast:Number,fmt:v=>v,rebuild:true},seam:{key:'seamDeg',cast:Number,fmt:v=>Math.round(v)+'°',rebuild:true},baseSplit:{cast:v=>+v/100,fmt:v=>Math.round(v*100)+'%',rebuild:true},plaster:{cast:Number,fmt:v=>Math.round(v)+' mm',rebuild:true},reservoir:{cast:Number,fmt:v=>Math.round(v)+' mm',rebuild:true},pourFlare:{cast:Number,fmt:v=>(+v).toFixed(1).replace(/\.0$/,'')+' mm',rebuild:true},trimStep:{cast:Number,fmt:v=>(+v).toFixed(1)+' mm',rebuild:true},trimBand:{cast:Number,fmt:v=>(+v).toFixed(1)+' mm',rebuild:true},chamfer:{cast:Number,fmt:v=>v+' mm',rebuild:true},toothCount:{cast:Number,fmt:v=>Math.round(v),rebuild:true},keySize:{cast:Number,fmt:v=>Math.round(v)+' mm',rebuild:true},keyDepth:{cast:Number,fmt:v=>(+v).toFixed(2).replace(/\.00$/,'')+' mm',rebuild:true},keyClear:{cast:Number,fmt:v=>(+v).toFixed(2)+' mm',rebuild:true},explode:{cast:v=>+v/100,fmt:v=>Math.round(v*100)+'%'},sectionY:{cast:v=>+v/100,fmt:v=>Math.round(v*100)+'%'},trayWall:{cast:Number,fmt:v=>(+v).toFixed(1)+' mm',tool:true},trayPanel:{cast:Number,fmt:v=>(+v).toFixed(1)+' mm',tool:true},trayClear:{cast:Number,fmt:v=>(+v).toFixed(2)+' mm',tool:true},traySeat:{cast:Number,fmt:v=>(+v).toFixed(1)+' mm',tool:true},trayLip:{cast:Number,fmt:v=>Math.round(v)+' mm',tool:true},silicone:{cast:Number,fmt:v=>Math.round(v)+' mm',tool:true},pourMargin:{cast:Number,fmt:v=>Math.round(v)+' mm',tool:true},density:{cast:Number,fmt:v=>(+v).toFixed(2)+' g/cc',tool:true}};
+function bindControls(){for(const [id,o] of Object.entries(sliders)){const el=$('#'+id),key=o.key||id,out=$('#'+id+'Out');el.addEventListener('input',()=>{state[key]=o.cast(el.value);if(['pieceCount','seam','baseSplit'].includes(id)){state.analysis=null;state.dismissedProposals=[];renderAnalysisUI();}if(['plaster','reservoir','pourFlare','trimStep','trimBand','chamfer'].includes(id)){constrainPouringSpare();if(id==='pourFlare')el.value=state.pourFlare;}out.textContent=o.fmt(state[key]);if(id==='explode'){explodeParts()}else if(id==='sectionY'){applyViewMode()}else if(o.tool){buildTooling()}else if(o.rebuild){clearTimeout(el._t);el._t=setTimeout(rebuildMold,40)}updateReadouts();saveLocal();});}
+  $$('.mode').forEach(b=>b.onclick=()=>{state.mode=b.dataset.mode;applyViewMode();saveLocal();});$$('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  $('#drawingViewBtn').onclick=()=>{state.workspaceView='drawing';syncWorkspaceView();saveLocal();};$('#modelViewBtn').onclick=()=>{state.workspaceView='model';syncWorkspaceView();saveLocal();};
+  $$('.section.collapsible .section-title').forEach(t=>t.onclick=()=>t.parentElement.classList.toggle('collapsed'));
+  $('#toothExit').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.toothExit=b.dataset.v;$$('#toothExit button').forEach(q=>q.classList.toggle('on',q.dataset.v===state.toothExit));rebuildMold();saveLocal();};
+  $('#viewShade').onclick=()=>{state.viewContrast=!state.viewContrast;applyViewMode();saveLocal();};$('#viewWire').onclick=()=>{state.viewWire=!state.viewWire;syncViewTools();saveLocal();};$('#viewGrid').onclick=()=>{state.viewGrid=!state.viewGrid;syncViewTools();saveLocal();};$('#viewRotate').onclick=()=>{state.viewRotate=!state.viewRotate;syncViewTools();saveLocal();};$('#viewFit').onclick=fitVisible;
+  $('#sectionToggle').onclick=()=>{state.section=!state.section;$('#sectionToggle').classList.toggle('on',state.section);$('#sectionField').style.display=state.section?'block':'none';applyViewMode();saveLocal();};
+  $('#jacketToggle').onclick=()=>{state.jacket=!state.jacket;$('#jacketToggle').classList.toggle('on',state.jacket);buildTooling();saveLocal();};
+  $('#printMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.printMode=b.dataset.v;syncPrintMode();saveLocal();};
+  $('#fabricationRoute').onclick=e=>{const b=e.target.closest('button');if(!b)return;state.fabricationRoute=b.dataset.v;syncFabricationRoute();buildTooling();updateWorkflowChrome();updateDrawingBoard();saveLocal();};
+  $('#demoBtn').onclick=()=>{sourceGeometry&&sourceGeometry.dispose();sourceGeometry=null;field=defaultField();state.sourceName='Demo Relief Tumbler';state.analysis=null;state.auxCuts=[];state.dismissedProposals=[];state.selected='side-0';initGeometry();toast('Demo restored');};
+  $('#importBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=e=>{if(e.target.files[0])loadSTL(e.target.files[0]);e.target.value='';};
+  $('#analyzePanelBtn').onclick=analyze;$('#exportSelected').onclick=()=>exportPart(selectedPart());$('#exportAll').onclick=exportAll;$('#exportTraySelected').onclick=exportSelectedDirectTray;$('#exportTrayAll').onclick=exportAllDirectTrays;
+  $('#saveBtn').onclick=savePlan;$('#loadBtn').onclick=()=>$('#planInput').click();$('#planInput').onchange=e=>{if(e.target.files[0])loadPlan(e.target.files[0]);e.target.value='';};
+  const manual={manualAzimuth:{key:'manualAz',cast:Number,fmt:v=>Math.round(v)+'°'},manualHeight:{key:'manualHeight',cast:v=>+v/100,fmt:v=>Math.round(v*100)+'%'},manualPullAz:{cast:Number,fmt:v=>Math.round(v)+'°'},manualPullEl:{cast:Number,fmt:v=>Math.round(v)+'°'},manualDepth:{cast:Number,fmt:v=>Math.round(v)+' mm'}};for(const [id,o] of Object.entries(manual)){$('#'+id).oninput=e=>{state[o.key||id]=o.cast(e.target.value);$('#'+id+'Out').textContent=o.fmt(state[o.key||id]);saveLocal();};}
+  $('#manualParent').onchange=e=>{if(e.target.value.startsWith('side-')){const i=+e.target.value.split('-')[1],az=Math.round(angleWrap(sectorCenter(i))*180/Math.PI)%360;state.manualAz=state.manualPullAz=az;$('#manualAzimuth').value=$('#manualPullAz').value=az;$('#manualAzimuthOut').textContent=$('#manualPullAzOut').textContent=az+'°';}else if(e.target.value==='base'){state.manualPullEl=-80;$('#manualPullEl').value=-80;$('#manualPullElOut').textContent='-80°';}saveLocal();};
+  $('#addManualCut').onclick=()=>{const parentId=$('#manualParent').value;if(!parentId)return;const t=state.manualAz*Math.PI/180,y=lerp(field.yMin,field.yMax,state.manualHeight),point=new THREE.Vector3(...P(field.radius(t,y),t,y)),dir=dirFromAngles(state.manualPullAz,state.manualPullEl);addAuxCut(parentId,point,dir,state.manualDepth);};
+  const updateAux=()=>{const c=selectedAux();if(!c)return;const az=+$('#auxAz').value,el=+$('#auxEl').value;c.dir=dirFromAngles(az,el).toArray();c.depth=+$('#auxDepth').value;$('#auxAzOut').textContent=Math.round(az)+'°';$('#auxElOut').textContent=Math.round(el)+'°';$('#auxDepthOut').textContent=Math.round(c.depth)+' mm';clearTimeout($('#auxDepth')._t);$('#auxDepth')._t=setTimeout(rebuildMold,55);};$('#auxAz').oninput=updateAux;$('#auxEl').oninput=updateAux;$('#auxDepth').oninput=updateAux;
+  $('#removeAux').onclick=()=>{const c=selectedAux();if(c)removeAuxCut(c.id);};$('#clearAux').onclick=()=>{state.auxCuts=[];state.selected='side-0';rebuildMold();toast('Auxiliary pieces cleared');};
+  $('#autoStrategy').onchange=e=>{state.autoStrategy=e.target.value;saveLocal();};$('#autoPieceLimit').oninput=e=>{state.autoPieceLimit=+e.target.value;$('#autoPieceLimitOut').textContent=state.autoPieceLimit;saveLocal();};$('#autoSegmentBtn').onclick=autoSegment;
+  $('#materialProfile').onchange=e=>{state.materialProfile=e.target.value;if(state.materialProfile==='no1')state.waterRatio=70;else if(state.materialProfile==='studio')state.waterRatio=74;$('#waterRatio').value=state.waterRatio;$('#waterRatioOut').textContent=state.waterRatio;updateFabMetrics();saveLocal();};
+  $('#waterRatio').oninput=e=>{state.waterRatio=+e.target.value;state.materialProfile='custom';$('#materialProfile').value='custom';$('#waterRatioOut').textContent=state.waterRatio;updateFabMetrics();saveLocal();};
+  $('#clayShrink').oninput=e=>{state.clayShrink=+e.target.value/100;$('#clayShrinkOut').textContent=(state.clayShrink*100).toFixed(1).replace(/\.0$/,'')+'%';updateFabMetrics();saveLocal();};
+  $('#buildSheetBtn').onclick=exportBuildSheet;$('#couponBtn').onclick=exportFitCoupon;
+  $('#workflowBack').onclick=()=>moveWorkflow(-1);$('#workflowNext').onclick=()=>moveWorkflow(1);
+  canvas.addEventListener('pointerdown',pickPart);
+}
+function syncPrintMode(){$$('#printMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.printMode));$('#printHint').textContent=state.printMode==='sla'?'Fully wash and UV-cure resin masters before platinum silicone. Seal when required by the resin/silicone combination; uncured resin can inhibit the rubber surface.':'Seal and sand the master: layer lines transfer through silicone, plaster, and finally into clay. Print the broad exterior face down when practical.';}
+function syncFabricationRoute(){const direct=state.fabricationRoute==='direct';$$('#fabricationRoute button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.fabricationRoute));$$('.silicone-route').forEach(s=>s.classList.toggle('on',!direct));$$('.direct-route').forEach(s=>s.classList.toggle('on',direct));$('#routeNote').classList.toggle('warn',direct);$('#routeNote').textContent=direct?'Print a sacrificial open-backed tray, pour the plaster wedge directly, then peel or break away the printed shell.':'Print each plaster part as a positive master, cast a silicone negative, then pour the working plaster.';$('#selectedMasterHint').textContent=direct?'The selected plaster wedge becomes the casting cavity. Mold Lab generates its tray body and removable end panels.':'The selected working plaster part is exported unchanged as a positive printable master.';if(direct)renderDirectStatus();}
+function updatePouringUI(){if(!field)return;constrainPouringSpare();const flare=$('#pourFlare'),band=$('#trimBand'),wall=mouthWall(),box=$('#pourWarning');flare.max=Math.min(20,Math.max(0,Math.floor(maxPourFlare()*2)/2));flare.value=state.pourFlare;$('#pourFlareOut').textContent=sliders.pourFlare.fmt(state.pourFlare);band.max=Math.min(4,Math.max(.5,state.reservoir-1));band.value=state.trimBand;$('#trimBandOut').textContent=sliders.trimBand.fmt(state.trimBand);box.className=wall>=12?'ok-box':'warning-box';box.textContent=wall>=12?'Pouring spare leaves '+wall.toFixed(1)+' mm of plaster at the mouth.':'Mouth wall is '+wall.toFixed(1)+' mm. Increase surround or reduce flare before fabrication.';}
+function syncControls(){constrainPouringSpare();for(const [id,o] of Object.entries(sliders)){const key=o.key||id,el=$('#'+id),out=$('#'+id+'Out');const raw=id==='baseSplit'||id==='explode'||id==='sectionY'?state[key]*100:state[key];el.value=raw;out.textContent=o.fmt(state[key]);}const vals={manualAzimuth:[state.manualAz,Math.round(state.manualAz)+'°'],manualHeight:[state.manualHeight*100,Math.round(state.manualHeight*100)+'%'],manualPullAz:[state.manualPullAz,Math.round(state.manualPullAz)+'°'],manualPullEl:[state.manualPullEl,Math.round(state.manualPullEl)+'°'],manualDepth:[state.manualDepth,Math.round(state.manualDepth)+' mm']};for(const [id,v] of Object.entries(vals)){$('#'+id).value=v[0];$('#'+id+'Out').textContent=v[1];}$('#autoStrategy').value=state.autoStrategy;$('#autoPieceLimit').value=state.autoPieceLimit;$('#autoPieceLimitOut').textContent=state.autoPieceLimit;$('#materialProfile').value=state.materialProfile;$('#waterRatio').value=state.waterRatio;$('#waterRatioOut').textContent=state.waterRatio;$('#clayShrink').value=state.clayShrink*100;$('#clayShrinkOut').textContent=(state.clayShrink*100).toFixed(1).replace(/\.0$/,'')+'%';$('#sectionToggle').classList.toggle('on',state.section);$('#sectionField').style.display=state.section?'block':'none';$('#jacketToggle').classList.toggle('on',state.jacket);$$('#toothExit button').forEach(b=>b.classList.toggle('on',b.dataset.v===state.toothExit));updatePouringUI();syncPrintMode();syncFabricationRoute();syncViewTools();syncWorkspaceView();setTab(state.tab);}
+const workflowTabs=['plan','check','decomp','tool'];
+function updateWorkflowChrome(){const i=workflowTabs.indexOf(state.tab),allowed={plan:['mold','explode'],check:['undercut','mold'],decomp:['explode','part','mold'],tool:['tooling','part']}[state.tab]||['mold'],fallback={plan:'mold',check:state.analysis?'undercut':'mold',decomp:'explode',tool:'tooling'}[state.tab];if(!allowed.includes(state.mode))state.mode=fallback;$$('.mode').forEach(b=>b.classList.toggle('context-hidden',!allowed.includes(b.dataset.mode)));const labels=['Define the working mold','Check draft and trapped regions','Generate and verify mold pieces',state.fabricationRoute==='direct'?'Prepare sacrificial casting trays':'Prepare masters and fabrication data'],next=['Check release',state.analysis?'Plan pieces':'Run analysis','Fabricate',state.fabricationRoute==='direct'?'Export radial trays':'Export all parts'];$('#workflowBack').disabled=i<=0;$('#workflowState').textContent='0'+(i+1)+' · '+labels[i];$('#workflowNext').textContent=next[i];proposalGroup.visible=state.tab==='decomp'&&analysisProposals().length>0;}
+function moveWorkflow(delta){const i=workflowTabs.indexOf(state.tab);if(delta<0){setTab(workflowTabs[Math.max(0,i-1)]);return;}if(state.tab==='check'&&!state.analysis){analyze();return;}if(state.tab==='tool'){exportFabrication();return;}setTab(workflowTabs[Math.min(workflowTabs.length-1,i+1)]);}
+function setTab(tab){if(draft.editor)closeDimension();state.tab=tab;$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.panel').forEach(p=>p.classList.toggle('on',p.id==='panel-'+tab));updateWorkflowChrome();applyViewMode();updateDrawingBoard();if(state.workspaceView==='model')requestAnimationFrame(fitVisible);saveLocal();}
+function pickPart(e){if(!moldGroup.visible)return;const r=canvas.getBoundingClientRect(),mouse=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(moldGroup.children,false)[0];if(hit&&hit.object.userData.partId)selectPart(hit.object.userData.partId);}
+function updateReadouts(){if(!field)return;const aux=partData.filter(p=>p.kind==='aux').length;$('#readout').innerHTML='MOLD <b>'+state.pieceCount+' SIDE'+(aux?' + '+aux+' AUX':'')+' + BASE</b><br>MOUTH WALL <b>'+mouthWall().toFixed(1)+' MM</b>';if(!state.analysis)$('#analysisReadout').innerHTML='ANALYSIS <b>NOT RUN</b><br>PROFILE <b>'+((state.auxCuts.length?'MULTI-AXIS':'RADIAL'))+'</b>';updatePouringUI();updateToolMetrics();updateDrawingBoard();}
+function onResize(){const r=canvas.getBoundingClientRect();if(r.width<1||r.height<1)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();sizeOrtho();}
+function animate(){requestAnimationFrame(animate);controls.update();if(state.workspaceView==="model")renderer.render(scene,camera);}
+
+restoreLocal();field=defaultField();bindControls();initDrawingTools();syncControls();initGeometry();window.addEventListener('resize',onResize);animate();
+/* Retain the orthographic drawing, simplify the surrounding hierarchy. */
+document.title='Moldware · Computational ceramics';
+const bridge=document.createElement('div');bridge.className='lab-bridge';bridge.innerHTML='<a href="index.html">← Design in Ceramoscope</a><p>TOOLING<br>Mold → Release → Pieces → Make</p>';$('#left').prepend(bridge);
+$('#right [data-tab="tool"]').innerHTML='Make';
+$('.brand').childNodes[0].textContent='Moldware';$('.brand small').textContent='COMPUTATIONAL CERAMICS / TOOLING';
+
+let labShared=null,labEnvelopeOnly=false;
+function labDecodeBase64(s){if(typeof s!=='string'||s.length>100000000)throw Error('Invalid master');const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;}
+function labAcceptShared(d){
+ if(d?._type!=='computational-ceramics-project'||d.schemaVersion!==1||d.units!=='mm'||d.master?.encoding!=='base64-stl')throw Error('Unsupported shared project');
+ const buf=labDecodeBase64(d.master.data);if(buf.byteLength<84)throw Error('Invalid mesh');const dv=new DataView(buf),n=dv.getUint32(80,true);if(84+n*50!==buf.byteLength)throw Error('Invalid STL length');
+ const g=parseSTL(buf);for(const x of g.attributes.position.array)if(!Number.isFinite(x))throw Error('Invalid mesh coordinate');
+ sourceGeometry?.dispose();sourceGeometry=g;field=deriveField(g);labShared=d;
+ // A shared project's master already contains any export shrinkage compensation.
+ state.sourceName='Ceramoscope '+(d.design?.seed??'vessel');state.analysis=null;state.auxCuts=[];state.dismissedProposals=[];state.selected='side-0';
+ if(d.tooling?.settings)Object.assign(state,d.tooling.settings);
+ state.clayShrink=d.master.compensated?0:(d.design?.fab?.shrink||0)/100;
+ labEnvelopeOnly=d.master.radialToolingSupported===false;
+ syncControls();initGeometry();
+ let notice=$('#labBridgeStatus');if(!notice){notice=document.createElement('div');notice.id='labBridgeStatus';$('#left').appendChild(notice);}notice.className='lab-bridge-status'+(labEnvelopeOnly?' warn':'');
+ notice.textContent=labEnvelopeOnly?'Exact master imported. This form includes a foot, lean, or discrete volume; radial tooling is an approximation. Tooling export is blocked for this shared form. Export the master from Ceramoscope for separate mold design.':'Design + exact master linked. Tooling uses a sampled radial envelope; inspect release before exporting. '+(d.master.compensated?'Shrinkage is already included in the master.':'');
+ toast('Shared project loaded');window.labMoldReady=true;
+}
+const labOldLoadPlan=loadPlan;
+loadPlan=function(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d._type==='computational-ceramics-project')labAcceptShared(d);else{labShared=null;labEnvelopeOnly=false;labOldLoadPlan(file);}}catch(e){toast(e.message||'Invalid project');}};r.readAsText(file);};
+$('#loadBtn').textContent='Open project';$('#planInput').accept='.json,.ceramic.json,.mold.json';
+const sharedBtn=document.createElement('button');sharedBtn.className='lab-shared';sharedBtn.textContent='Save shared project';sharedBtn.onclick=()=>{if(!labShared){toast('Open a shared Ceramoscope project first');return;}const d={...labShared,tooling:projectData(),modifiedAt:new Date().toISOString()};download(new Blob([JSON.stringify(d)],{type:'application/json'}),'ceramics-with-tooling.ceramic.json');toast('Design and tooling saved');};$('#left .lab-bridge').appendChild(sharedBtn);
+for(const name of ['exportPart','exportAll','exportSelectedDirectTray','exportAllDirectTrays','exportFabrication']){ /* Guards below wrap lexical functions used by existing controls. */ }
+const labOriginalPart=exportPart;exportPart=function(p){if(labEnvelopeOnly){toast('Radial approximation: tooling export blocked');return;}labOriginalPart(p);};
+const labOriginalSelectedTray=exportSelectedDirectTray;exportSelectedDirectTray=function(){if(labEnvelopeOnly){toast('Radial approximation: tooling export blocked');return;}labOriginalSelectedTray();};
+const labOriginalAllTrays=exportAllDirectTrays;exportAllDirectTrays=function(){if(labEnvelopeOnly){toast('Radial approximation: tooling export blocked');return;}labOriginalAllTrays();};
+const labLoadFile=$('#planInput').onchange;$('#planInput').onchange=e=>{if(e.target.files[0])loadPlan(e.target.files[0]);e.target.value='';};
+// The import source buttons replace the shared design; stale tooling must not survive.
+const labOldDemo=$('#demoBtn').onclick;$('#demoBtn').onclick=()=>{labShared=null;labEnvelopeOnly=false;$('#labBridgeStatus')?.remove();labOldDemo();};
+const labOldSTL=loadSTL;loadSTL=function(file){labShared=null;labEnvelopeOnly=false;$('#labBridgeStatus')?.remove();labOldSTL(file);};
+async function labReceiveHandoff(){const id=new URLSearchParams(location.hash.slice(1)).get('project');if(!id)return;try{const d=await new Promise((resolve,reject)=>{const r=indexedDB.open('computational-ceramics',1);r.onupgradeneeded=()=>r.result.createObjectStore('handoffs');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('handoffs','readonly'),get=tx.objectStore('handoffs').get(id);get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close();};});if(!d)throw Error('Transfer not found. Open a saved shared project.');labAcceptShared(d);}catch(e){toast(e.message);}}
+labReceiveHandoff();
+window.labAcceptShared=labAcceptShared;window.labMoldState=()=>({sourceName:state.sourceName,foot:labShared?.design?.form?.foot,shared:!!labShared,blocked:labEnvelopeOnly,parts:partData.length});
+const labOriginalDirectTray=exportDirectTray;exportDirectTray=function(...args){if(labEnvelopeOnly){toast('Radial approximation: tooling export blocked');return;}labOriginalDirectTray(...args);};
+const labOriginalDirectBase=exportDirectBase;exportDirectBase=function(...args){if(labEnvelopeOnly){toast('Radial approximation: tooling export blocked');return;}labOriginalDirectBase(...args);};
+
+// Save the editable design and the current tooling settings before switching workspaces.
+const studioBack=$('.lab-bridge a');
+studioBack.textContent='← Return to Ceramoscope';
+studioBack.addEventListener('click',async e=>{
+ if(!labShared)return;
+ e.preventDefault();if(studioBack.dataset.busy)return;studioBack.dataset.busy='1';
+ const doc={...labShared,tooling:projectData(),modifiedAt:new Date().toISOString()},id='return-'+Date.now();
+ try{
+  await new Promise((resolve,reject)=>{const r=indexedDB.open('computational-ceramics',1);
+   r.onupgradeneeded=()=>r.result.createObjectStore('handoffs');r.onerror=()=>reject(r.error);
+   r.onsuccess=()=>{const db=r.result,tx=db.transaction('handoffs','readwrite');tx.objectStore('handoffs').put(doc,id);
+   tx.oncomplete=()=>{db.close();resolve();};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error);};};});
+  location.href=studioBack.getAttribute('href')+'#return='+encodeURIComponent(id);
+ }catch{download(new Blob([JSON.stringify(doc)],{type:'application/json'}),'ceramics-with-tooling.ceramic.json');toast('Shared project saved. Open it in Ceramoscope.');}
+ finally{delete studioBack.dataset.busy;}
+});
+
+})();
+</script>
+</body>
+</html>
