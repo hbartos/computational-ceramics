@@ -1,0 +1,35 @@
+CERAMOSCOPE
+
+Extract the folder and open index.html in Chrome or Chromium. Keep the HTML,
+CSS, JavaScript and vendor directory together. The download works offline.
+
+FORM
+Drag either profile edge. Drag the height ruler, click its value, or enter
+dimensions in the inspector. Choose an anchor to edit its radius and height.
+A span runs from the selected anchor toward the rim. The top anchor selects
+the last span. Change the span or the whole profile. Proportions and Edited
+anchors keep separate profiles. Base & foot controls the recess and contact
+edge. Capacity shows the fired estimate and draggable fill height.
+
+PATTERN
+Tile editor includes the grid, freehand cell, Truchet stroke, shared-edge
+tessellation and motif band. Drag a grid to move it. Drag its outer dot to
+scale and rotate. The bird is under Tessellation > Base tile > Mug bird.
+Use pattern as relief links the drawing to the exterior vessel surface.
+Layers and Surface hold the procedural field and relief controls.
+
+STENCIL
+Outside develops the body's cylinder or cone approximation. Flat sheet uses
+the tile dimensions. Inside uses the inner floor and wall section of a round,
+centered vessel, in model millimetres. Select Full face or Band. Percentages
+measure distance along the inner section from center to rim. Drag the two
+boundary dots or enter percentages. Cut layout shows the actual paths sent
+to SVG and DXF. Gores divide curved stock into pieces. Compound curvature
+introduces distortion. Test a paper cut before cutting the stencil material.
+Bridge edits on Flat sheet also affect the pattern used for the inside cut.
+
+Project contains shared project save/import, mesh, image and contour exports.
+Open in Moldware passes the vessel to the mold design tool. For browsers
+that isolate local file origins, use the shared project file for the transfer.
+
+National Park and Dosis font licenses are included in vendor.
